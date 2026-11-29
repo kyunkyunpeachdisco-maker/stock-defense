@@ -101,6 +101,11 @@
   #modal h3 { margin:0 0 8px; font-size:17px; }
   #modal .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
   .note { font-size:12px; color:var(--dim); }
+  /* 記録をリポジトリに保存：設定の画面と、結果の知らせ */
+  #mbox input.rp { width:100%; font-size:16px; padding:6px 8px; background:#16213d; color:var(--text); border:1px solid #2c3d6b; border-radius:8px; margin:2px 0 8px; }
+  #mbox ol.rp { margin:4px 0 8px; padding-left:20px; font-size:13px; line-height:1.55; } #mbox a { color:#7cf9ff; }
+  #repoMsg { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:30; max-width:92%; width:380px; background:#101a33; border:1px solid #7cf9ff; border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.5; display:none; cursor:pointer; }
+  #repoMsg.err { border-color:#ff4d6d; }
   /* 説明まわり */
   #soundBtn { margin-left:auto; }
   #helpBtn { padding:4px 10px; font-size:13px; }
@@ -173,7 +178,8 @@
   <div class="sec">会社<span class="q" data-tip="タイルが2枚以上つながると会社になります。その会社のタワーがウイルスを倒すと、株価が上がります。会社どうしがつながると合併して、吸収された会社の株主にボーナスが出ます">？</span></div>
   <table id="cos"></table>
   </div>
-  <div class="grp" id="gLog"><button class="btn" id="exportBtn" style="margin:4px 0">記録を書き出す（JSON）</button><div id="log"></div></div>
+  <div class="grp" id="gLog"><button class="btn" id="exportBtn" style="margin:4px 0">記録を書き出す（JSON）</button> <button class="btn" id="repoSaveBtn" style="margin:4px 0">リポジトリに保存</button> <button class="btn" id="repoSetBtn" style="margin:4px 0">保存先の設定</button><div id="log"></div></div>
+<div id="repoMsg" role="status"></div>
 </div></div>
 <div id="modal"><div class="box" id="mbox"></div></div>
 <div id="pauseOv" style="position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:20"><div style="font-size:28px;font-weight:900;color:#fff;text-shadow:0 0 12px #33f0ff">一時停止中</div><button class="btn" id="resumeBtn" style="font-size:18px;padding:10px 28px">再開する</button></div>
@@ -439,13 +445,200 @@ function recSnapshot(kind) {
     cos:G.cos.map(co => ({ id:co.id, name:co.name, active:co.active, tiles:co.active ? coSize(co.id) : 0, kills:Math.round(co.kills * 10) / 10, price:co.active ? price(co) : 0 })),
     centralLeft:G.centralLeft });
 }
-function exportRecord() {
-  const data = { app:'stock-defense', v:1, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search },
+// 書き出しとリポジトリへの保存で同じ中身を使う
+function buildRecord() {
+  return { app:'stock-defense', v:1, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search },
     over:!!G.over, win:G.over ? G.lives > 0 : null, result:G.result || null, final:G.final || null, history:G.history || [], moves:G.moves || [], log:G.fullLog || [], stats:G.stats };
+}
+function exportRecord() {
+  const data = buildRecord();
   const a = document.createElement('a'), d = new Date();
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
   a.download = `stock-defense-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ===== 記録をリポジトリに保存（ユーザーが作った非公開リポジトリに、1局1ファイルで GitHub の contents API で書く） =====
+// 記録だけを置くリポジトリにして、Claude Code で開いて分析してもらう（ユーザー）。トークンは画面にもログにも出さない
+const REPO_KEY = 'stock-defense-data-repo', PAT_KEY = 'stock-defense-github-pat', REPO_AUTO_KEY = 'stock-defense-repo-autosave', REPO_GUIDE_KEY = 'stock-defense-repo-guide';
+const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+// owner/repo のほか、https://github.com/owner/repo（.git 付き・/tree/… 付き）を貼っても owner/repo にする
+const normRepo = s => ((s || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/^github\.com\//, '').replace(/\.git$/, '').match(/^[\w.-]+\/[\w.-]+/) || [''])[0].replace(/\.git$/, '');
+const repoConn = () => ({ repo:normRepo(lsGet(REPO_KEY)), pat:lsGet(PAT_KEY) });
+const repoReady = () => { const c = repoConn(); return !!(c.repo && c.pat); };
+// つなぐ先を覚える（あとで「別の端末からトークンを受け取る」入口からも呼ぶので、この1つにまとめておく）。覚えられたら owner/repo を返す
+function setRepoConn(repo, pat) {
+  const r = normRepo(repo), t = (pat || '').trim();
+  try {
+    if (r) localStorage.setItem(REPO_KEY, r); else localStorage.removeItem(REPO_KEY);
+    if (t) localStorage.setItem(PAT_KEY, t); else localStorage.removeItem(PAT_KEY);
+  } catch (e) { return ''; }
+  return r;
+}
+let repoMsgTimer = 0;
+function repoMsg(html, err) {
+  const el = document.getElementById('repoMsg'); el.innerHTML = html; el.className = err ? 'err' : ''; el.style.display = 'block';
+  el.onclick = () => { el.style.display = 'none'; };
+  clearTimeout(repoMsgTimer); repoMsgTimer = setTimeout(() => { el.style.display = 'none'; }, err ? 12000 : 7000);
+}
+// 日本語が入っても壊れない Base64（btoa に UTF-16 の文字列をそのまま渡さない）
+function b64utf8(str) {
+  const bytes = new TextEncoder().encode(str); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const ghHeaders = pat => ({ 'Authorization':`Bearer ${pat}`, 'Accept':'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28' });
+const ghApi = (repo, path) => `https://api.github.com/repos/${repo}${path}`;
+// 応答が来ないまま「保存しています…」で止まらないよう、30秒で打ち切る
+function ghFetch(url, opt = {}) {
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 30000);
+  return fetch(url, { ...opt, signal:ac.signal }).finally(() => clearTimeout(tm));
+}
+function ghWhy(res) {
+  const s = res.status;
+  if (s === 401) return 'トークンが正しくないか、期限が切れています。「保存先の設定」でトークンを貼り直してください';
+  if ((s === 403 || s === 429) && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub の回数の上限に達しました。しばらく待ってから押してください';
+  if (s === 403) return 'このトークンには書き込む権限がありません。トークンの「Contents」が「Read and write」か、保存先のリポジトリを選んであるかを確かめてください';
+  if (s === 404) return 'リポジトリが見つかりません。owner/repo の綴りと、トークンの「Only select repositories」でそのリポジトリを選んだかを確かめてください';
+  if (s === 409 || s === 422) return '同じ名前のファイルがあったか、リポジトリが受け付けませんでした。もう一度押してください';
+  return `GitHub から思わぬ応答がありました（${s}）`;
+}
+const OFFLINE = '通信できませんでした。ネットにつながっているか確かめてください';
+// 初回の保存で、データリポジトリの一番上に案内（CLAUDE.md）を作る。すでにあれば書かない（GET が 404 のときだけ PUT）。失敗しても保存は成功のまま
+const REPO_GUIDE = `# 電脳都市の対戦記録
+
+このリポジトリは、ゲーム「電脳都市」（stock-defense）が1局ごとに書いた記録の置き場です。アプリの「リポジトリに保存」で増えていきます。
+
+## 場所
+- \`records/<年>/<月>/stock-defense-<年月日>-<時分秒>-<乱数>.json\`（1局1ファイル。上書きしない。時刻は保存した端末の時刻）
+- 途中で保存したものは \`over\` が false です。同じ局の途中の記録が何回か入っていることがあります
+
+## JSON の中身
+- \`app\`：いつも "stock-defense"。\`v\`：記録の形の版（今は 1）。\`ver\`：アプリの版。\`savedAt\`：保存した時刻（ISO 形式、UTC）
+- \`settings\`：\`course\`（コースの番号 0〜3：ゲートウェイ／はさみうち／縦断／対角）、\`n\`（人数）、\`diff\`（難しさ easy／normal／hard）、\`level\`（CPU の強さ strong／normal／easy）、\`powers\`（会社の能力のあり・なし）、\`noLimit\`（考える時間なし）、\`params\`（URL のパラメーター。\`?auto\` なら全員 CPU）
+- \`over\`：終わったか。\`win\`：最後の WAVE まで守りきったか（全員の負けなら false、途中なら null）。\`result\`：結果の画面の文（順位・お金の内訳・会社ごとの株の枚数）
+- \`final\`：守りきったときの、最終決算の直前の様子。\`price\`（会社ごとの株価。添え字は会社の番号）、\`shares\`（人ごとの、会社ごとの公開した株の枚数）、\`cardsLeft\`（人ごとの手札の株券の枚数）、\`activeIds\`（残っていた会社）。負けたときは null
+- \`history\`：盤面のまとめの列。\`kind\` が "wave"（WAVE が終わるたび）か "end"（終わったとき）。ほかに \`wave\`、\`lives\`（ライフ）、\`centralLeft\`（残りの投資信託の口数）、
+  - \`players[]\`：\`name\`、\`cpu\`、\`money\`（所持金）、\`bank\`（預かり）、\`shares\`（公開した株の枚数。会社の番号ごと、7 は投資信託）、\`cards\`（手札の株券。会社の番号の並び）、\`hand\`（手札のタイルの種類）
+  - \`cos[]\`：会社ごとに \`id\`、\`name\`、\`active\`、\`tiles\`（タイル数）、\`kills\`（倒したウイルス）、\`price\`（株価）
+- \`moves\`：1手ずつの記録。共通は \`w\`（WAVE）、\`p\`（人の番号。\`history[].players\` の並び）、\`type\`、\`money\`（その手のあとの所持金）、\`t\`（時間トラック）。\`type\` ごとの中身：
+  - \`place\` タイルを置いた（\`tile\` 種類、\`at\` [x, y]、\`printed\` 札に書かれたマスに置いたか、\`hand\` 置いたあとの手札）
+  - \`upgrade\` タワーを強化（\`tile\`、\`at\`、\`lv\`、\`co\` 会社）／\`found\` 会社を設立（\`co\`）
+  - \`take\` 株券を得た（\`co\`、\`from\` market／deck／trust、\`market\` 場の5枚。投資信託を公開した形で受け取ったときは \`open\`: true）／\`exchange\` 株券を投資信託に替えた（\`co\`）
+  - \`reveal\` 株を公開（\`co\`、\`n\` 枚数、\`price\` 1枚の値段、\`others\` そのときの全員の公開枚数）／\`discard\` 株券を捨てた（\`co\`）
+  - \`reset\` 場の入れ替え（\`market\`、\`time\`）／\`redraw\` タイルを捨てて引き直し（\`tile\`、\`time\`）
+- \`log\`：画面の記録の全文。[WAVE, 文] の列
+- \`stats\`：数え上げ。\`placed\` 置いたタイル、\`upgrades\` 強化、\`merges\` 合併、\`founds\` 設立、\`taken\` 得た株券、\`placedBy\`／\`upgBy\` 種類ごとの数、\`mergeInfo\` 合併ごとの中身 など（起きなかったものは項目ごと無い）
+
+## できる分析の例
+- 勝ち負けと、コース・人数・難しさ・CPU の強さの関係（\`settings\` と \`win\`）
+- WAVE ごとのお金・株価・ライフの動き（\`history\`）、誰がいつ何を公開・設立したか（\`moves\`）
+- 置いたタワーの種類と守りの関係、合併の起き方（\`stats\`、\`moves\` の place／upgrade）
+- 人が遊んだ局（\`history[].players[].cpu\` が false の人がいる）と、全員 CPU の局（\`settings.params\` に auto）は分けて見てください
+
+このファイルは、電脳都市が初めて保存したときに自動で作りました（すでに CLAUDE.md があるリポジトリには書きません）。書き換えてかまいません。
+`;
+async function ensureRepoGuide(repo, pat) {
+  if (lsGet(REPO_GUIDE_KEY) === repo) return false;
+  try {
+    const r = await ghFetch(ghApi(repo, '/contents/CLAUDE.md'), { headers:ghHeaders(pat) });
+    if (r.ok) { try { localStorage.setItem(REPO_GUIDE_KEY, repo); } catch (e) {} return false; }
+    if (r.status !== 404) return false;
+    const w = await ghFetch(ghApi(repo, '/contents/CLAUDE.md'), { method:'PUT', headers:ghHeaders(pat), body:JSON.stringify({ message:'電脳都市：記録の案内（CLAUDE.md）を追加', content:b64utf8(REPO_GUIDE) }) });
+    if (w.ok) { try { localStorage.setItem(REPO_GUIDE_KEY, repo); } catch (e) {} }
+    return w.ok;
+  } catch (e) { return false; }
+}
+// 1局の記録を records/<年>/<月>/ に新しいファイルで置く。終わった局は1回だけ
+// 保存の状態は局ごとの G.repo に持つ（saving：保存中の Promise、saved：置いた場所、again：保存中に終わったので、済んだらもう一度）。
+// やり直すと resetG で G.repo ごと消えるので、遅れて届いた応答が次の局を「保存済み」にしない
+const repoGame = () => G.repo || (G.repo = {});
+function saveRecordToRepo(auto) {
+  if (isClient()) { repoMsg('参加した端末には、この局の記録がありません。部屋を作った人（ホスト）の端末で保存してください', true); return Promise.resolve(false); }
+  const { repo, pat } = repoConn();
+  if (!repo || !pat) { if (!auto) showRepoSettings(); return Promise.resolve(false); }
+  const gm = repoGame();
+  if (gm.saving) { if (auto) gm.again = true; return gm.saving; }   // 途中の保存の最中に終わったら、済んでから終わりの記録も保存する
+  if (G.over && gm.saved) { if (!auto) repoMsg(`この局はもう保存してあります<br><span class="note">${gm.saved}</span>`); return Promise.resolve(true); }
+  gm.saving = putRecord(gm, repo, pat).finally(() => {
+    gm.saving = null; if (G.repo === gm) renderTurn();
+    if (gm.again && G.repo === gm && G.over && !gm.saved) { gm.again = false; saveRecordToRepo(true); }
+  });
+  renderTurn();
+  return gm.saving;
+}
+async function putRecord(gm, repo, pat) {
+  const d = new Date(), z = v => String(v).padStart(2, '0'), ymd = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`;
+  const rnd4 = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => (b % 36).toString(36)).join('');
+  const path = `records/${d.getFullYear()}/${z(d.getMonth() + 1)}/stock-defense-${ymd}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-${rnd4}.json`;
+  const wasOver = G.over, body = JSON.stringify(buildRecord());
+  repoMsg('リポジトリに保存しています…');
+  try {
+    const res = await ghFetch(ghApi(repo, '/contents/' + path), { method:'PUT', headers:ghHeaders(pat),
+      body:JSON.stringify({ message:`電脳都市：記録を追加（${wasOver ? (G.lives > 0 ? '守りきった' : '全員の負け') : '途中'}）`, content:b64utf8(body) }) });
+    if (!res.ok) { repoMsg('保存できませんでした。' + ghWhy(res), true); return false; }
+    if (wasOver) gm.saved = path;
+    const guide = await ensureRepoGuide(repo, pat);
+    repoMsg(`${repo} に保存しました<br><span class="note">${path}</span>${guide ? '<br>案内のファイル（CLAUDE.md）も作りました' : ''}`);
+    return true;
+  } catch (e) {
+    repoMsg('保存できませんでした。' + (e.name === 'AbortError' ? 'GitHub から30秒たっても応答がありませんでした（保存されたかどうか分かりません）。もう一度押すと、別のファイルとして保存します' : OFFLINE), true);
+    return false;
+  }
+}
+// 1人で遊ぶときの「もう一度」はページを読み直すので、保存の最中なら済むのを待つ。失敗したら読み直さず、知らせを残す（もう一度押せば読み直す）
+function afterRepoSave(f) {
+  const gm = G.repo;
+  if (!gm || !gm.saving) { f(); return; }
+  gm.saving.then(ok => {
+    if (ok) { f(); return; }
+    const el = document.getElementById('repoMsg'); repoMsg(el.innerHTML + '<br>「もう一度」をもう一度押すと、保存せずに始め直します', true);
+  });
+  repoMsg('記録を保存しています…。済んだら始め直します');
+}
+// 終わったとき：つないであって「終わったら自動で保存」にしてあれば保存する（全員 CPU の試しでは保存しない）
+function repoAutoSave() { if (!AUTO && repoReady() && lsGet(REPO_AUTO_KEY) === '1') saveRecordToRepo(true); }
+function showRepoSettings(err, typed) {
+  const { repo, pat } = repoConn(), auto = typed ? typed.auto : lsGet(REPO_AUTO_KEY) === '1';
+  modal(`<h3>記録の保存先（GitHub のリポジトリ）</h3>
+    <p>1局ごとの記録を、あなたの非公開リポジトリに1つずつファイルで置きます。そのリポジトリを Claude Code で開けば、記録を分析してもらえます。</p>
+    <ol class="rp">
+      <li><a href="https://github.com/new?name=stock-defense-records&visibility=private" target="_blank" rel="noopener">リポジトリを作る</a>：名前（stock-defense-records）と Private が入った画面が開きます。「Create repository」を押すだけです。今あるリポジトリに置くなら、ここは飛ばせます</li>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=stock-defense" target="_blank" rel="noopener">トークンを作る</a>：Token name は <b>stock-defense</b>（リンクから開けば入っています）
+        <br>・Expiration：90 days か、Custom で1年後（切れたら作り直して、ここに貼り直します）
+        <br>・Repository access：Only select repositories で、1のリポジトリを選ぶ
+        <br>・Repository permissions：Contents を Read and write に（ほかはいりません）
+        <br>「Generate token」で出る <code>github_pat_…</code> をコピーします。<b>その画面を閉じると、トークンは二度と表示されません</b></li>
+      <li>下の2つに貼って「つなぐ」を押します。ほかの端末でも保存するなら、その端末でも同じ2つを入れます</li>
+    </ol>
+    ${err ? `<p style="color:#ff4d6d">${err}</p>` : ''}
+    <div class="note">リポジトリ（owner/repo）</div>
+    <input class="rp" id="repoIn" value="" placeholder="例: yourname/stock-defense-records（URL を貼っても可）" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="note">トークン</div>
+    <input class="rp" id="patIn" type="password" placeholder="${pat ? '設定済み（変えるときだけ貼る）' : 'github_pat_…'}" autocomplete="off">
+    <label style="font-size:13px"><input type="checkbox" id="repoAutoIn" ${auto ? 'checked' : ''}> 終わったら自動で保存する</label>
+    <p class="note">初めて保存するとき、記録の場所と中身を書いた案内のファイル（CLAUDE.md）を、リポジトリの一番上に作ります（すでに CLAUDE.md があれば何もしません）。トークンは、この端末のブラウザの中にだけ置きます。</p>`,
+    [['つなぐ', () => {
+      const r = document.getElementById('repoIn').value, typedPat = document.getElementById('patIn').value, t = typedPat.trim() || pat, a = document.getElementById('repoAutoIn').checked;
+      const keep = { repo:r, pat:typedPat, auto:a };   // まちがいを知らせるとき、入れたもの（貼ったばかりのトークンも）を消さない
+      if (!normRepo(r)) { showRepoSettings('リポジトリを owner/repo の形で入れてください', keep); return; }
+      if (!t) { showRepoSettings('トークンを貼ってください', keep); return; }
+      const slug = setRepoConn(r, t);
+      if (!slug) { showRepoSettings('このブラウザでは設定を覚えられませんでした（プライベートモードなど）', keep); return; }
+      try { localStorage.setItem(REPO_AUTO_KEY, a ? '1' : '0'); } catch (e) {}
+      renderTurn(); checkRepo(slug, t);
+    }, '#7cf9ff'],
+    ...(repo || pat ? [['つながりを外す', () => { setRepoConn('', ''); renderTurn(); repoMsg('保存先のつながりを外しました（この端末からトークンを消しました）'); }]] : []),
+    ['閉じる', () => {}]]);
+  // 入れた値は HTML に埋め込まず、あとから欄に入れる（トークンをページの HTML に出さない）
+  document.getElementById('repoIn').value = typed ? typed.repo : repo;
+  if (typed) document.getElementById('patIn').value = typed.pat;
+}
+// つないだとき：リポジトリに届くかだけ確かめる（書けるかどうかは、保存したときに分かる）
+async function checkRepo(repo, pat) {
+  repoMsg('リポジトリを確かめています…');
+  try { const r = await ghFetch(ghApi(repo, ''), { headers:ghHeaders(pat) }); repoMsg(r.ok ? `${repo} につなぎました` : 'つなげませんでした。' + ghWhy(r), !r.ok); }
+  catch (e) { repoMsg('つなげませんでした。' + (e.name === 'AbortError' ? 'GitHub から応答がありませんでした。通信を確かめてください' : OFFLINE), true); }
 }
 
 function setup() {
@@ -1124,7 +1317,7 @@ function forkDefense(dist, towers) {
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
 // 記録に入れる版の番号（リリースのたびに手で上げる。どの版で遊んだ記録かを見分けるため）
-const APP_VER = 'v0.1.91';
+const APP_VER = 'v0.1.92';
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2170,7 +2363,7 @@ function absorbFx(x, y, tx, ty) {
 function finish(win) {
   if (G.over) return;
   G.over = true; sfx(win ? 'win' : 'lose');
-  if (!win) { G.result = `ライフが0になった。全員の負け（${G.wave}回目のWAVE）`; log(G.result); recSnapshot('end'); renderAll(); showResult(); return; }
+  if (!win) { G.result = `ライフが0になった。全員の負け（${G.wave}回目のWAVE）`; log(G.result); recSnapshot('end'); renderAll(); showResult(); repoAutoSave(); return; }
   log('最後のWAVEを守りきった。最終決算');
   G.final = { price:G.cos.map(co => co.active ? price(co) : 0), shares:G.players.map(q => [...q.shares]), cardsLeft:G.players.map(q => q.cards.length), activeIds:G.cos.filter(c => c.active).map(c => c.id) };
   for (const co of G.cos.filter(c => c.active)) bonuses(co);
@@ -2192,7 +2385,7 @@ function finish(win) {
   G.result = rank.map((p, i) => `${i + 1}位 ${p.name} ${p.money}\n　${parts(p)}`).join('\n') + '\n\n会社ごとの、公開した株券の枚数（◎筆頭 ○次点）\n' + coLines.join('\n') + `\n投資信託（1口 ${tp}）：${trust}`;
   log('結果：' + rank[0].name + 'の勝ち');
   recSnapshot('end');
-  renderAll(); showResult();
+  renderAll(); showResult(); repoAutoSave();
 }
 
 // ===== 効果音（その場で合成する。音のファイルはいらない） =====
@@ -2695,7 +2888,7 @@ function renderTrack() {
 // 「今やること」：いまの場面で何ができるかを1〜2行で出す
 function turnText() {
   const p = G.actor;
-  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + '<button class="btn" data-end="export">記録を書き出す</button>'];
+  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + '<button class="btn" data-end="export">記録を書き出す</button>' + (isClient() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
   const left = AUTO ? '' : `使える時間：あと${Math.max(0, G.limit - me().t)}`;
   if (!p) return ['全員の番が終わりました', 'WAVEが終わると、また行動できます'];
   if (p !== me()) return [`${p.name} の番`, left];
@@ -2721,6 +2914,7 @@ function turnText() {
   return ['あなたの番です。どれか1つ選んでください', can.join(' ／ ') + (waveActive() && me().cards.length ? '。ウイルスが来ている間は公開できません' : '') + `。${left}`];
 }
 function renderTurn() {
+  for (const id of ['repoSaveBtn', 'repoSetBtn']) document.getElementById(id).style.display = isClient() ? 'none' : '';   // 参加した端末には記録がない
   const [a, b, more] = turnText(), el = document.getElementById('turn');
   // more：タイルの性能の説明。PC はいつも出し、スマホは「くわしく」を押したときだけ（前に置く）
   const html = `<span class="now">${a}</span>${b || more ? `<span class="sub">${more ? `<span class="more">${more}</span>` : ''}${b || ''}${more ? '<button class="btn mbtn" data-more="1">くわしく</button>' : ''}</span>` : ''}`;
@@ -2729,7 +2923,7 @@ function renderTurn() {
     el.dataset.html = html; el.innerHTML = html;
     el.classList.remove('open');
     const mb = el.querySelector('[data-more]'); if (mb) mb.onclick = () => { mb.textContent = el.classList.toggle('open') ? 'とじる' : 'くわしく'; };   // 開いたら「とじる」で閉じられる
-    document.querySelectorAll('#turn [data-end]').forEach(bt => bt.onclick = () => bt.dataset.end === 'result' ? showResult() : bt.dataset.end === 'export' ? exportRecord() : playAgain());
+    document.querySelectorAll('#turn [data-end]').forEach(bt => bt.onclick = () => { const e = bt.dataset.end; e === 'result' ? showResult() : e === 'export' ? exportRecord() : e === 'repo' ? saveRecordToRepo() : e === 'repoSet' ? showRepoSettings() : playAgain(); });
   }
   renderGuide();
 }
@@ -2956,6 +3150,8 @@ function renderMarket() {
   el.appendChild(box);
 }
 document.getElementById('exportBtn').onclick = exportRecord;
+document.getElementById('repoSaveBtn').onclick = () => saveRecordToRepo();
+document.getElementById('repoSetBtn').onclick = () => showRepoSettings();
 function renderLog() { document.getElementById('log').innerHTML = G.log.map(t => `<div>${t}</div>`).join(''); }
 function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); renderTop(); renderTurn(); renderHand(); renderMarket(); renderCos(); renderLayout(); renderTrack(); renderMenu(); }   // トラックは、タブが決まって見えるようになってから並べる
 // スマホの表示：タブと、今の手順に要るまとまりだけを出す（PC はいつも全部）
@@ -3302,7 +3498,7 @@ function showResult() { modal(`<h3>${G.lives > 0 ? '最終決算' : '全員の�
 // メニュー：最初からやり直す・タイトルに戻る（通信で遊ぶとき、読み込み直すと部屋から出てしまうため。ユーザー）
 const isHost = () => !!(G.net && G.net.role === 'host'), isClient = () => !!(G.net && G.net.role === 'client');
 // 終わったあとの「もう一度」：ホストは同じ部屋のままやり直す。1人で遊ぶときは、設定を選び直せるようにタイトルへ戻る
-const playAgain = () => isHost() ? restartGame() : location.reload();
+const playAgain = () => isHost() ? restartGame() : afterRepoSave(() => location.reload());
 function resetG() {
   const net = G.net;
   for (const k of Object.keys(G)) delete G[k];
