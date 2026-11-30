@@ -180,8 +180,6 @@
   </div>
   <div class="grp" id="gLog"><button class="btn" id="exportBtn" style="margin:4px 0">記録を書き出す（JSON）</button> <button class="btn" id="repoSaveBtn" style="margin:4px 0">リポジトリに保存</button> <button class="btn" id="repoSetBtn" style="margin:4px 0">保存先の設定</button><div id="log"></div></div>
 <div id="repoMsg" role="status"></div>
-<script src="secret-config.js"></script>
-<script src="secret-receive.js"></script>
 <script src="keygate.js"></script>
 </div></div>
 <div id="modal"><div class="box" id="mbox"></div></div>
@@ -467,9 +465,20 @@ const REPO_KEY = 'stock-defense-data-repo', PAT_KEY = 'stock-defense-github-pat'
 const lsGet = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 // owner/repo のほか、https://github.com/owner/repo（.git 付き・/tree/… 付き）を貼っても owner/repo にする
 const normRepo = s => ((s || '').trim().replace(/^https?:\/\/(www\.)?github\.com\//, '').replace(/^github\.com\//, '').replace(/\.git$/, '').match(/^[\w.-]+\/[\w.-]+/) || [''])[0].replace(/\.git$/, '');
-const repoConn = () => ({ repo:normRepo(lsGet(REPO_KEY)), pat:lsGet(PAT_KEY) });
+// 保存先は、キー・ターミナルにこのアプリのリポジトリとトークンがあれば両方そちら、無ければ両方この端末のアプリの前の保存（組で決める）
+// 使うたびに読み直すので、ターミナルで入れ直せばそのまま新しい値で動く
+const KG_APP = 'stock-defense', KG_ROLE = 'owner-rw';
+function kgConn() {
+  try {
+    const kg = window.keygate; if (!kg) return null;
+    const r = normRepo(kg.findRepo(KG_APP)), t = r && kg.getToken(r, KG_ROLE);
+    return t ? { repo:r, pat:t } : null;
+  } catch (e) { return null; }
+}
+const appConn = () => ({ repo:normRepo(lsGet(REPO_KEY)), pat:lsGet(PAT_KEY) });
+const repoConn = () => { const k = kgConn(); return k ? { ...k, src:'kg' } : { ...appConn(), src:'app' }; };
 const repoReady = () => { const c = repoConn(); return !!(c.repo && c.pat); };
-// つなぐ先を覚える（あとで「別の端末からトークンを受け取る」入口からも呼ぶので、この1つにまとめておく）。覚えられたら owner/repo を返す
+// この端末のアプリの前の保存を書き換える（今は「消す」だけに使う）。覚えられたら owner/repo を返す
 function setRepoConn(repo, pat) {
   const r = normRepo(repo), t = (pat || '').trim();
   try {
@@ -499,7 +508,7 @@ function ghFetch(url, opt = {}) {
 }
 function ghWhy(res) {
   const s = res.status;
-  if (s === 401) return 'トークンが正しくないか、期限が切れています。「保存先の設定」でトークンを貼り直してください';
+  if (s === 401) return 'トークンが正しくないか、期限が切れています。「保存先の設定」から、キー・ターミナルでトークンを入れ直してください';
   if ((s === 403 || s === 429) && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub の回数の上限に達しました。しばらく待ってから押してください';
   if (s === 403) return 'このトークンには書き込む権限がありません。トークンの「Contents」が「Read and write」か、保存先のリポジトリを選んであるかを確かめてください';
   if (s === 404) return 'リポジトリが見つかりません。owner/repo の綴りと、トークンの「Only select repositories」でそのリポジトリを選んだかを確かめてください';
@@ -601,105 +610,62 @@ function afterRepoSave(f) {
 }
 // 終わったとき：つないであって「終わったら自動で保存」にしてあれば保存する（全員 CPU の試しでは保存しない）
 function repoAutoSave() { if (!AUTO && repoReady() && lsGet(REPO_AUTO_KEY) === '1') saveRecordToRepo(true); }
-// back：「閉じる」のあとに出す画面（#receive で始めたときはタイトルへ戻す）
-function showRepoSettings(err, typed, back) {
-  const { repo, pat } = repoConn(), auto = typed ? typed.auto : lsGet(REPO_AUTO_KEY) === '1';
+// back：「閉じる」のあとに出す画面（#receive で開いて、キー・ターミナルを読めなかったときはタイトルへ戻す）
+// リポジトリとトークンは、キー・ターミナルで設定する。この画面には入力欄を置かず、状況とターミナルへのボタンだけを出す
+function showRepoSettings(back) {
+  const a = appConn(), auto = lsGet(REPO_AUTO_KEY) === '1';
   modal(`<h3>記録の保存先（GitHub のリポジトリ）</h3>
     <p>1局ごとの記録を、あなたの非公開リポジトリに1つずつファイルで置きます。そのリポジトリを Claude Code で開けば、記録を分析してもらえます。</p>
-    <ol class="rp">
-      <li><a href="https://github.com/new?name=stock-defense-records&visibility=private" target="_blank" rel="noopener">リポジトリを作る</a>：名前（stock-defense-records）と Private が入った画面が開きます。「Create repository」を押すだけです。今あるリポジトリに置くなら、ここは飛ばせます</li>
-      <li><a href="https://github.com/settings/personal-access-tokens/new?name=stock-defense" target="_blank" rel="noopener">トークンを作る</a>：Token name は <b>stock-defense</b>（リンクから開けば入っています）
-        <br>・Expiration：90 days か、Custom で1年後（切れたら作り直して、ここに貼り直します）
-        <br>・Repository access：Only select repositories で、1のリポジトリを選ぶ
-        <br>・Repository permissions：Contents を Read and write に（ほかはいりません）
-        <br>「Generate token」で出る <code>github_pat_…</code> をコピーします。<b>その画面を閉じると、トークンは二度と表示されません</b></li>
-      <li>下の2つに貼って「つなぐ」を押します。ほかの端末でも保存するなら、その端末でも同じ2つを入れます</li>
-    </ol>
-    <div class="note">この画面でトークンを貼れないとき（AI が開いている画面など）は、スマホなどから送ってもらえます。</div>
-    <button class="btn" id="repoRecvBtn" type="button">ほかの端末から送ってもらう</button>
-    <div id="repoRecvBox" style="display:none"><div class="note">次のページを、スマホなどで開いて送ってください。15分のあいだ、1回だけ使えます。</div>
-      <a id="repoRecvLink" target="_blank" rel="noopener noreferrer" style="word-break:break-all;color:#7cf9ff;font-size:13px"></a></div>
-    <div class="note" id="repoRecvMsg"></div>
-    ${err ? `<p style="color:#ff4d6d">${err}</p>` : ''}
-    <div class="note">トークンを<a id="repoKgLink" target="_blank" rel="noopener" style="color:#7cf9ff">キー・ターミナル</a>に登録しておくと、ここに入った状態で開きます（期限もそこで見張れます）。</div>
-    <div class="note" id="repoKgNote" style="display:none"></div>
-    <div class="note">リポジトリ（owner/repo）</div>
-    <input class="rp" id="repoIn" value="" placeholder="例: yourname/stock-defense-records（URL を貼っても可）" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <div class="note">トークン</div>
-    <input class="rp" id="patIn" type="password" placeholder="${pat ? '設定済み（変えるときだけ貼る）' : 'github_pat_…'}" autocomplete="off">
-    <label style="font-size:13px"><input type="checkbox" id="repoAutoIn" ${auto ? 'checked' : ''}> 終わったら自動で保存する</label>
-    <p class="note">初めて保存するとき、記録の場所と中身を書いた案内のファイル（CLAUDE.md）を、リポジトリの一番上に作ります（すでに CLAUDE.md があれば何もしません）。トークンは、この端末のブラウザの中にだけ置きます。</p>`,
-    [['つなぐ', () => {
-      const r = document.getElementById('repoIn').value, typedPat = document.getElementById('patIn').value, t = typedPat.trim() || pat, a = document.getElementById('repoAutoIn').checked;
-      const keep = { repo:r, pat:typedPat, auto:a };   // まちがいを知らせるとき、入れたもの（貼ったばかりのトークンも）を消さない
-      if (!normRepo(r)) { showRepoSettings('リポジトリを owner/repo の形で入れてください', keep, back); return; }
-      if (!t) { showRepoSettings('トークンを貼ってください', keep, back); return; }
-      const slug = setRepoConn(r, t);
-      if (!slug) { showRepoSettings('このブラウザでは設定を覚えられませんでした（プライベートモードなど）', keep, back); return; }
-      try { localStorage.setItem(REPO_AUTO_KEY, a ? '1' : '0'); } catch (e) {}
-      repoRedraw(); checkRepo(slug, t);
-    }, '#7cf9ff'],
-    ...(repo || pat ? [['つながりを外す', () => { setRepoConn('', ''); repoRedraw(); repoMsg('保存先のつながりを外しました（この端末からトークンを消しました）'); }]] : []),
+    <p class="note">保存先のリポジトリとトークンは、キー・ターミナルで設定します。</p>
+    <div id="repoStatus" style="font-size:13px;line-height:1.55;margin:6px 0"></div>
+    <a class="btn" id="repoKgBtn" target="_blank" rel="noopener" style="display:none;text-decoration:none;margin:2px 0 8px">キー・ターミナルで設定する</a>
+    <label style="font-size:13px;display:block"><input type="checkbox" id="repoAutoIn" ${auto ? 'checked' : ''}> 終わったら自動で保存する</label>
+    <p class="note">初めて保存するとき、記録の場所と中身を書いた案内のファイル（CLAUDE.md）を、リポジトリの一番上に作ります（すでに CLAUDE.md があれば何もしません）。</p>`,
+    [...(repoReady() ? [['つながりを確かめる', () => { const c = repoConn(); checkRepo(c.repo, c.pat); }, '#7cf9ff']] : []),
+    ...(a.repo || a.pat ? [['この端末の前の保存を消す', () => { setRepoConn('', ''); repoRedraw(); repoMsg('この端末のアプリに前から保存してあったリポジトリとトークンを消しました' + (kgConn() ? '（キー・ターミナルの登録で保存を続けます）' : '')); }]] : []),
     ['閉じる', () => { if (back) back(); }]]);
-  // 入れた値は HTML に埋め込まず、あとから欄に入れる（トークンをページの HTML に出さない）
-  document.getElementById('repoIn').value = typed ? typed.repo : repo;
-  if (typed) document.getElementById('patIn').value = typed.pat;
-  // まだトークンを覚えていなければ、キー・ターミナルに登録してあるリポジトリとトークンを入れておく（保存は［つなぐ］で。黙って置き換えない）
+  document.getElementById('repoAutoIn').onchange = e => { try { localStorage.setItem(REPO_AUTO_KEY, e.target.checked ? '1' : '0'); } catch (er) {} };
   if (window.keygate) {
-    document.getElementById('repoKgLink').href = keygate.setupUrl({ app:'stock-defense', role:'owner-rw', back:location.origin + location.pathname });
-    const kr = !typed && !pat && (repo || keygate.findRepo('stock-defense')), kp = kr && keygate.getToken(kr, 'owner-rw');
-    if (kp) {
-      if (!repo) document.getElementById('repoIn').value = kr;
-      document.getElementById('patIn').value = kp;
-      const n = document.getElementById('repoKgNote');
-      n.textContent = repo ? 'キー・ターミナルに登録してあるトークンを入れました。［つなぐ］で設定します。' : `キー・ターミナルに登録してあるリポジトリ（${kr}）とトークンを入れました。［つなぐ］で設定します。`;
-      n.style.display = 'block';
-    }
+    try {
+      const b = document.getElementById('repoKgBtn');
+      b.href = keygate.setupUrl({ app:KG_APP, role:KG_ROLE, back:location.origin + location.pathname });
+      b.style.display = 'inline-block';
+    } catch (e) {}
   }
-  document.getElementById('repoRecvBtn').onclick = startRepoRecv;
-  paintRepoRecv();
+  paintRepoStatus();
 }
-// ほかの端末から、リポジトリとトークンを送ってもらう（送る側は secret.html。部品は secret-receive.js、正本は game-relay の client/secret/）
-// 待っている間に設定の画面を閉じても待ち続け、届いたら手で「つなぐ」を押したときと同じに覚える。トークンは画面の文に出さない
-let repoRecv = null;   // { stop, link, msg }
+// 期限の文。expires は 'YYYY-MM-DD'・'none'（期限なし）・''（不明）
+function kgExpires(e) {
+  if (e === 'none') return '期限なし';
+  if (!e) return '期限不明';
+  const d = Math.round((new Date(e + 'T00:00:00') - new Date(new Date().toDateString())) / 86400000);
+  return isNaN(d) ? `期限 ${e}` : `期限 ${e}・${d >= 0 ? `あと ${d} 日` : '切れています'}`;
+}
+// 状況：キー・ターミナルの登録（と期限）か、この端末のアプリの前の保存か。トークンの値は出さない（文は textContent で入れる）
+function paintRepoStatus() {
+  const el = document.getElementById('repoStatus'); if (!el) return;
+  const c = repoConn(), a = appConn();
+  let t;
+  if (c.src === 'kg') {
+    let info = null; try { info = keygate.getTokenInfo(c.repo, KG_ROLE); } catch (e) {}
+    t = `キー・ターミナルで登録済み：${c.repo}（${kgExpires(info ? info.expires : '')}）`;
+  } else {
+    t = window.keygate ? '' : 'キー・ターミナルを読み込めませんでした。';
+    if (a.repo && a.pat) t += `この端末のアプリに前から保存してある値で動いています（${a.repo}）。` + (window.keygate ? 'キー・ターミナルで取り込むと、期限も見張れます。' : '');
+    else t += '未登録：キー・ターミナルで、記録を置くリポジトリとトークンを登録すると保存できます。';
+  }
+  el.textContent = t;
+}
+// ほかのタブ（キー・ターミナル）で登録を変えたら、開いている状況の文を直す
+addEventListener('storage', () => paintRepoStatus());
 // 保存のボタンの表示を直す。始める前（タイトルの画面）は、まだ描く物がないので何もしない
 const repoRedraw = () => { try { renderTurn(); } catch (e) {} };
-function paintRepoRecv() {
-  const box = document.getElementById('repoRecvBox'); if (!box) return;
-  const st = repoRecv, a = document.getElementById('repoRecvLink');
-  box.style.display = st && st.link ? 'block' : 'none';
-  if (st && st.link) a.href = a.textContent = st.link;
-  document.getElementById('repoRecvMsg').textContent = st ? st.msg : '';
-}
-function startRepoRecv() {
-  if (repoRecv) repoRecv.stop();
-  const st = repoRecv = { link:'', msg:'' };
-  st.stop = secretReceive({
-    app:'stock-defense',
-    fields:SECRET_APP.fields,
-    onLink:url => { st.link = url; paintRepoRecv(); },
-    onState:(t, c) => {
-      st.msg = t; if (c) st.link = '';   // 届いた・やめた：渡したアドレスはもう使えない
-      paintRepoRecv();
-      if (c === 'err' || c === 'warn') repoMsg(t, true);
-    },
-    onGot:v => {
-      const slug = setRepoConn(v['data-repo'], v['github-pat']);
-      if (!slug) throw new Error('このブラウザでは設定を覚えられませんでした（プライベートモードなど）');
-      const f = document.getElementById('repoIn'); if (f) f.value = slug;
-      repoRedraw();
-      checkRepo(slug, v['github-pat']);   // 届くかを確かめて、結果を画面の上に出す
-      return `${slug} の接続を受け取りました`;
-    },
-  });
-  paintRepoRecv();
-}
-// #receive：保存先の設定を開いて、ほかの端末から送ってもらうのを待つ（AI が開く画面で使う。開いたままの画面で、もう一度開いたときも）
+// #receive（データリポジトリの案内などから開く入口）：キー・ターミナルの受け取りへ回す。受け取ったら、このアプリへ戻れる
 function repoRecvByHash(back) {
-  if (location.hash !== '#receive') return;
+  if (!location.hash.startsWith('#receive')) return;
+  if (window.keygate) { try { location.replace(keygate.receiveUrl({ back:location.href.split('#')[0] })); return; } catch (e) {} }
   history.replaceState(null, '', location.pathname + location.search);
-  showRepoSettings(null, null, back);
-  startRepoRecv();
+  showRepoSettings(back);   // ターミナルを読めないときは、状況（読み込めなかった）を見せる
 }
 addEventListener('hashchange', () => repoRecvByHash());
 // つないだとき：リポジトリに届くかだけ確かめる（書けるかどうかは、保存したときに分かる）
