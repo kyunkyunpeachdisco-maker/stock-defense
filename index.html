@@ -447,12 +447,29 @@ function recSnapshot(kind) {
     centralLeft:G.centralLeft });
 }
 // 書き出しとリポジトリへの保存で同じ中身を使う
+// v2 で who（誰のプレイか）を足した。前からの項目は名前も形も変えない
 function buildRecord() {
-  return { app:'stock-defense', v:1, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search },
-    over:!!G.over, win:G.over ? G.lives > 0 : null, result:G.result || null, final:G.final || null, history:G.history || [], moves:G.moves || [], log:G.fullLog || [], stats:G.stats };
+  return { app:'stock-defense', v:2, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search },
+    over:!!G.over, win:G.over ? G.lives > 0 : null, result:G.result || null, final:G.final || null, history:G.history || [], moves:G.moves || [], log:G.fullLog || [], stats:G.stats, who:recWho() };
+}
+// 記録に付ける名前（この端末の設定）。同じリポジトリを本人と Muse などで共用するので、誰の記録か分かるようにする。未設定は null
+const REC_NAME_KEY = 'stock-defense-record-name';
+const recName = () => lsGet(REC_NAME_KEY).trim().slice(0, 30) || null;
+// mode：solo（一人で遊ぶ）／room（部屋の対局）。device：記録を書いた端末の、記録に付ける名前。seat：その端末の席
+// players：席ごとに name と human（人か CPU か）。一人で遊ぶときの人の name は記録に付ける名前、部屋では部屋で使っている名前（ホストに host:true）
+function recWho() {
+  const room = !!G.net;
+  return { mode:room ? 'room' : 'solo', device:recName(), seat:AUTO ? null : (G.viewer || 0),
+    players:G.players.map((q, i) => room ? { name:q.name, human:i === 0 || (isClient() ? !q.cpu : !!q.remote), ...(i === 0 ? { host:true } : {}) }
+      : { name:!AUTO && i === 0 ? recName() : q.name, human:!AUTO && i === 0 }) };
+}
+// 今の局の記録。参加した端末は、ホストから届いた記録を使い、device と seat だけ自分のものにする
+function recordNow() {
+  if (!isClient() || !G.netRec) return buildRecord();
+  return { ...G.netRec, who:{ ...G.netRec.who, device:recName(), seat:G.viewer || 0 } };
 }
 function exportRecord() {
-  const data = buildRecord();
+  const data = recordNow();
   const a = document.createElement('a'), d = new Date();
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
   a.download = `stock-defense-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
@@ -521,12 +538,14 @@ const REPO_GUIDE = `# 電脳都市の対戦記録
 
 このリポジトリは、ゲーム「電脳都市」（stock-defense）が1局ごとに書いた記録の置き場です。アプリの「リポジトリに保存」で増えていきます。
 
+何人か（たとえば本人と、本人の別の AI の Muse）が、それぞれの端末から同じリポジトリに保存しています。誰の記録かは、各ファイルの \`who\` で分かります。部屋の対局（何人かが別々の端末で一緒に遊んだ局）は、1局につき1つの端末だけが保存します（リポジトリにつながっていればホスト、つながっていなければ、つながっている参加者のうち席の番号が小さい人）。
+
 ## 場所
 - \`records/<年>/<月>/stock-defense-<年月日>-<時分秒>-<乱数>.json\`（1局1ファイル。上書きしない。時刻は保存した端末の時刻）
 - 途中で保存したものは \`over\` が false です。同じ局の途中の記録が何回か入っていることがあります
 
 ## JSON の中身
-- \`app\`：いつも "stock-defense"。\`v\`：記録の形の版（今は 1）。\`ver\`：アプリの版。\`savedAt\`：保存した時刻（ISO 形式、UTC）
+- \`app\`：いつも "stock-defense"。\`v\`：記録の形の版（今は 2。2 で \`who\` を足した。1 の記録には \`who\` がありません）。\`ver\`：アプリの版。\`savedAt\`：保存した時刻（ISO 形式、UTC）
 - \`settings\`：\`course\`（コースの番号 0〜3：ゲートウェイ／はさみうち／縦断／対角）、\`n\`（人数）、\`diff\`（難しさ easy／normal／hard）、\`level\`（CPU の強さ strong／normal／easy）、\`powers\`（会社の能力のあり・なし）、\`noLimit\`（考える時間なし）、\`params\`（URL のパラメーター。\`?auto\` なら全員 CPU）
 - \`over\`：終わったか。\`win\`：最後の WAVE まで守りきったか（全員の負けなら false、途中なら null）。\`result\`：結果の画面の文（順位・お金の内訳・会社ごとの株の枚数）
 - \`final\`：守りきったときの、最終決算の直前の様子。\`price\`（会社ごとの株価。添え字は会社の番号）、\`shares\`（人ごとの、会社ごとの公開した株の枚数）、\`cardsLeft\`（人ごとの手札の株券の枚数）、\`activeIds\`（残っていた会社）。負けたときは null
@@ -541,12 +560,18 @@ const REPO_GUIDE = `# 電脳都市の対戦記録
   - \`reset\` 場の入れ替え（\`market\`、\`time\`）／\`redraw\` タイルを捨てて引き直し（\`tile\`、\`time\`）
 - \`log\`：画面の記録の全文。[WAVE, 文] の列
 - \`stats\`：数え上げ。\`placed\` 置いたタイル、\`upgrades\` 強化、\`merges\` 合併、\`founds\` 設立、\`taken\` 得た株券、\`placedBy\`／\`upgBy\` 種類ごとの数、\`mergeInfo\` 合併ごとの中身 など（起きなかったものは項目ごと無い）
+- \`who\`：誰のプレイか（v2 から）
+  - \`mode\`："solo"（1台で1人が遊んだ局）か "room"（部屋の対局）
+  - \`device\`：この記録を保存した端末の「記録に付ける名前」（アプリの「保存先の設定」で決める）。決めていなければ null
+  - \`seat\`：保存した端末の席の番号（\`players\` の並び。0 はホスト）。全員 CPU の試しでは null
+  - \`players[]\`：席ごとに \`name\` と \`human\`（人なら true、CPU なら false）。solo の人の \`name\` は「記録に付ける名前」（決めていなければ null）。room の \`name\` は部屋で使っていた名前で、ホストの席には \`host\`: true
 
 ## できる分析の例
 - 勝ち負けと、コース・人数・難しさ・CPU の強さの関係（\`settings\` と \`win\`）
 - WAVE ごとのお金・株価・ライフの動き（\`history\`）、誰がいつ何を公開・設立したか（\`moves\`）
 - 置いたタワーの種類と守りの関係、合併の起き方（\`stats\`、\`moves\` の place／upgrade）
 - 人が遊んだ局（\`history[].players[].cpu\` が false の人がいる）と、全員 CPU の局（\`settings.params\` に auto）は分けて見てください
+- 人ごとに見るときは \`who\`（solo なら \`who.players[0].name\`、room なら \`who.players\` の \`human\` が true の人）で分けてください
 
 このファイルは、電脳都市が初めて保存したときに自動で作りました（すでに CLAUDE.md があるリポジトリには書きません）。書き換えてかまいません。
 `;
@@ -566,7 +591,9 @@ async function ensureRepoGuide(repo, pat) {
 // やり直すと resetG で G.repo ごと消えるので、遅れて届いた応答が次の局を「保存済み」にしない
 const repoGame = () => G.repo || (G.repo = {});
 function saveRecordToRepo(auto) {
-  if (isClient()) { repoMsg('参加した端末には、この局の記録がありません。部屋を作った人（ホスト）の端末で保存してください', true); return Promise.resolve(false); }
+  // 部屋の対局は、終わったときにホストが決めた1つの端末だけが保存する（同じ局が二重に入らないように）
+  if (isClient() && !clientSaves()) { repoMsg(G.recSaver ? `この局の記録は、${G.recSaver.name}の端末が保存します` : '参加した端末には、この局の記録がありません。部屋を作った人（ホスト）の端末で保存してください', true); return Promise.resolve(false); }
+  if (isHost() && G.over && G.recSaver && G.recSaver.seat !== 0) { repoMsg(`この局の記録は、${G.recSaver.name}の端末が保存します`, true); return Promise.resolve(false); }
   const { repo, pat } = repoConn();
   if (!repo || !pat) { if (!auto) showRepoSettings(); return Promise.resolve(false); }
   const gm = repoGame();
@@ -583,11 +610,11 @@ async function putRecord(gm, repo, pat) {
   const d = new Date(), z = v => String(v).padStart(2, '0'), ymd = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}`;
   const rnd4 = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => (b % 36).toString(36)).join('');
   const path = `records/${d.getFullYear()}/${z(d.getMonth() + 1)}/stock-defense-${ymd}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}-${rnd4}.json`;
-  const wasOver = G.over, body = JSON.stringify(buildRecord());
+  const rec = recordNow(), wasOver = rec.over, body = JSON.stringify(rec);
   repoMsg('リポジトリに保存しています…');
   try {
     const res = await ghFetch(ghApi(repo, '/contents/' + path), { method:'PUT', headers:ghHeaders(pat),
-      body:JSON.stringify({ message:`電脳都市：記録を追加（${wasOver ? (G.lives > 0 ? '守りきった' : '全員の負け') : '途中'}）`, content:b64utf8(body) }) });
+      body:JSON.stringify({ message:`電脳都市：記録を追加（${wasOver ? (rec.win ? '守りきった' : '全員の負け') : '途中'}）`, content:b64utf8(body) }) });
     if (!res.ok) { repoMsg('保存できませんでした。' + ghWhy(res), true); return false; }
     if (wasOver) gm.saved = path;
     const guide = await ensureRepoGuide(repo, pat);
@@ -609,7 +636,28 @@ function afterRepoSave(f) {
   repoMsg('記録を保存しています…。済んだら始め直します');
 }
 // 終わったとき：つないであって「終わったら自動で保存」にしてあれば保存する（全員 CPU の試しでは保存しない）
-function repoAutoSave() { if (!AUTO && repoReady() && lsGet(REPO_AUTO_KEY) === '1') saveRecordToRepo(true); }
+// 部屋の対局のホストは、先に保存する端末を1つ決めて、記録を参加者に送る（ホスト以外の端末が選ばれたら、ホストは保存しない）
+function repoAutoSave() {
+  if (isHost()) sendRecordToPeers();
+  if (G.recSaver && G.recSaver.seat !== 0) return;
+  if (!AUTO && repoReady() && lsGet(REPO_AUTO_KEY) === '1') saveRecordToRepo(true);
+}
+// 保存する端末の決め方：「つながっていて、終わったら自動で保存」の端末 → 「つながっている」端末の順に探し、同じなら ホスト → 席の番号が小さい参加者。
+// どれもつながっていなければ null（あとからホストがつないで保存できる）
+const repoState = () => ({ ready:repoReady(), auto:lsGet(REPO_AUTO_KEY) === '1' });
+function sendRecordToPeers() {
+  const nt = G.net, info = nt.repoInfo || {};
+  const cands = [{ seat:0, ...repoState() }, ...Object.entries(nt.peers).filter(([, c]) => c.open && !c.lost).map(([s]) => ({ seat:+s, ...(info[s] || {}) })).sort((a, b) => a.seat - b.seat)];
+  const c = cands.find(x => x.ready && x.auto) || cands.find(x => x.ready);
+  G.recSaver = c ? { seat:c.seat, name:G.players[c.seat].name } : null;
+  // 1通が約16KBを超えると届かないので、分けて送る（日本語は1文字3バイトなので4000文字ずつ）
+  const body = JSON.stringify(buildRecord()), N = 4000, n = Math.ceil(body.length / N);
+  for (const conn of Object.values(nt.peers)) if (conn.open) for (let i = 0; i < n; i++) conn.send({ type:'rec', i, n, part:body.slice(i * N, (i + 1) * N), saver:G.recSaver });
+}
+// 参加した端末：ホストに選ばれて、記録が届いているか
+const clientSaves = () => isClient() && !!G.netRec && !!G.recSaver && G.recSaver.seat === G.viewer;
+// 参加した端末：保存先につながっているかをホストに知らせる（始まったとき・設定を変えたとき）
+const tellRepoState = () => { if (isClient()) netSend({ type:'repoInfo', ...repoState() }); };
 // back：「閉じる」のあとに出す画面（#receive で開いて、キー・ターミナルを読めなかったときはタイトルへ戻す）
 // リポジトリとトークンは、キー・ターミナルで設定する。この画面には入力欄を置かず、状況とターミナルへのボタンだけを出す
 function showRepoSettings(back) {
@@ -620,11 +668,15 @@ function showRepoSettings(back) {
     <div id="repoStatus" style="font-size:13px;line-height:1.55;margin:6px 0"></div>
     <a class="btn" id="repoKgBtn" target="_blank" rel="noopener" style="display:none;text-decoration:none;margin:2px 0 8px">キー・ターミナルで設定する</a>
     <label style="font-size:13px;display:block"><input type="checkbox" id="repoAutoIn" ${auto ? 'checked' : ''}> 終わったら自動で保存する</label>
+    <label style="font-size:13px;display:block;margin-top:8px">記録に付ける名前 <input id="recNameIn" maxlength="30" placeholder="未設定" style="font-size:16px;width:9em"></label>
+    <p class="note">同じリポジトリを何人かで使うときに、誰の記録か分かるよう、記録（書き出しとリポジトリへの保存）に入れます。</p>
     <p class="note">初めて保存するとき、記録の場所と中身を書いた案内のファイル（CLAUDE.md）を、リポジトリの一番上に作ります（すでに CLAUDE.md があれば何もしません）。</p>`,
     [...(repoReady() ? [['つながりを確かめる', () => { const c = repoConn(); checkRepo(c.repo, c.pat); }, '#7cf9ff']] : []),
     ...(a.repo || a.pat ? [['この端末の前の保存を消す', () => { setRepoConn('', ''); repoRedraw(); repoMsg('この端末のアプリに前から保存してあったリポジトリとトークンを消しました' + (kgConn() ? '（キー・ターミナルの登録で保存を続けます）' : '')); }]] : []),
     ['閉じる', () => { if (back) back(); }]]);
-  document.getElementById('repoAutoIn').onchange = e => { try { localStorage.setItem(REPO_AUTO_KEY, e.target.checked ? '1' : '0'); } catch (er) {} };
+  document.getElementById('repoAutoIn').onchange = e => { try { localStorage.setItem(REPO_AUTO_KEY, e.target.checked ? '1' : '0'); } catch (er) {} tellRepoState(); };
+  const nm = document.getElementById('recNameIn'); nm.value = recName() || '';
+  nm.oninput = () => { try { localStorage.setItem(REC_NAME_KEY, nm.value.trim()); } catch (e) {} };
   if (window.keygate) {
     try {
       const b = document.getElementById('repoKgBtn');
@@ -657,7 +709,7 @@ function paintRepoStatus() {
   el.textContent = t;
 }
 // ほかのタブ（キー・ターミナル）で登録を変えたら、開いている状況の文を直す
-addEventListener('storage', () => paintRepoStatus());
+addEventListener('storage', () => { paintRepoStatus(); tellRepoState(); });
 // 保存のボタンの表示を直す。始める前（タイトルの画面）は、まだ描く物がないので何もしない
 const repoRedraw = () => { try { renderTurn(); } catch (e) {} };
 // #receive（データリポジトリの案内などから開く入口）：キー・ターミナルの受け取りへ回す。受け取ったら、このアプリへ戻れる
@@ -2922,7 +2974,7 @@ function renderTrack() {
 // 「今やること」：いまの場面で何ができるかを1〜2行で出す
 function turnText() {
   const p = G.actor;
-  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + '<button class="btn" data-end="export">記録を書き出す</button>' + (isClient() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
+  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + '<button class="btn" data-end="export">記録を書き出す</button>' + (isClient() && !clientSaves() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
   const left = AUTO ? '' : `使える時間：あと${Math.max(0, G.limit - me().t)}`;
   if (!p) return ['全員の番が終わりました', 'WAVEが終わると、また行動できます'];
   if (p !== me()) return [`${p.name} の番`, left];
@@ -2948,7 +3000,8 @@ function turnText() {
   return ['あなたの番です。どれか1つ選んでください', can.join(' ／ ') + (waveActive() && me().cards.length ? '。ウイルスが来ている間は公開できません' : '') + `。${left}`];
 }
 function renderTurn() {
-  for (const id of ['repoSaveBtn', 'repoSetBtn']) document.getElementById(id).style.display = isClient() ? 'none' : '';   // 参加した端末には記録がない
+  // 参加した端末は、ホストに保存する端末に選ばれて記録が届いたときだけ保存できる。保存先の設定は、選ばれるために始まる前・途中でもできる
+  document.getElementById('repoSaveBtn').style.display = isClient() && !clientSaves() ? 'none' : '';
   const [a, b, more] = turnText(), el = document.getElementById('turn');
   // more：タイルの性能の説明。PC はいつも出し、スマホは「くわしく」を押したときだけ（前に置く）
   const html = `<span class="now">${a}</span>${b || more ? `<span class="sub">${more ? `<span class="more">${more}</span>` : ''}${b || ''}${more ? '<button class="btn mbtn" data-more="1">くわしく</button>' : ''}</span>` : ''}`;
@@ -3661,6 +3714,7 @@ function hostConn(conn) {
       conn.send({ type:'start', course:COURSE, n:NPLAYERS, powers:POWERS, diff:DIFF, noLimit:NO_LIMIT, seat, names:G.players.map(o => o.name), room:G.net.room, key:d.key });
       conn.send(snapshot(seat)); log(`${q.name} が戻った`); renderAll();
     }
+    if (d.type === 'repoInfo') { const seat = Object.entries(G.net.peers).find(([, c]) => c === conn); if (seat) (G.net.repoInfo = G.net.repoInfo || {})[seat[0]] = { ready:!!d.ready, auto:!!d.auto }; }
     if (d.type === 'act' && G.started && d.sn !== undefined && G.net.sn - d.sn > 50) return;   // 途切れている間に押した行動（5秒より前の様子を見て押したもの）
     if (d.type === 'act' && G.started) { const seat = Object.entries(G.net.peers).find(([, c]) => c === conn); if (seat) act(+seat[0], d.a); }
   });
@@ -3729,6 +3783,19 @@ function joinRoom(room, name, back) {   // back：戻るときの { seat, key }
           G.players.forEach((q, i) => { q.name = d.names[i]; q.cpu = false; });
           G.started = true; hideModal(); renderAll(); renderLog(); retryCount = 0;
           if (d.key) { try { localStorage.setItem(NET_SAVE_KEY, JSON.stringify({ role:'client', room:d.room || room, seat:d.seat, key:d.key, name })); } catch (e) {} }
+          tellRepoState();
+        }
+        // 終わったときにホストから届く、この局の記録（分けて届く）。保存する端末に選ばれていて、自動で保存にしてあれば保存する
+        if (d.type === 'rec' && G.started) {
+          if (d.i === 0) G.netRecBuf = [];
+          if (G.netRecBuf) {
+            G.netRecBuf[d.i] = d.part;
+            if (d.i === d.n - 1) {
+              try { G.netRec = JSON.parse(G.netRecBuf.join('')); } catch (e) {}
+              G.netRecBuf = null; G.recSaver = d.saver; renderTurn();
+              if (clientSaves() && repoReady() && lsGet(REPO_AUTO_KEY) === '1') saveRecordToRepo(true);
+            }
+          }
         }
         if (d.type === 'state' && G.started) {   // まとめて届いたら、いちばん新しい様子だけを写す
           G.net.sn = d.sn; const was = late; late = d;
