@@ -182,6 +182,7 @@
 <div id="repoMsg" role="status"></div>
 <script src="secret-config.js"></script>
 <script src="secret-receive.js"></script>
+<script src="keygate.js"></script>
 </div></div>
 <div id="modal"><div class="box" id="mbox"></div></div>
 <div id="pauseOv" style="position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:20"><div style="font-size:28px;font-weight:900;color:#fff;text-shadow:0 0 12px #33f0ff">一時停止中</div><button class="btn" id="resumeBtn" style="font-size:18px;padding:10px 28px">再開する</button></div>
@@ -620,6 +621,8 @@ function showRepoSettings(err, typed, back) {
       <a id="repoRecvLink" target="_blank" rel="noopener noreferrer" style="word-break:break-all;color:#7cf9ff;font-size:13px"></a></div>
     <div class="note" id="repoRecvMsg"></div>
     ${err ? `<p style="color:#ff4d6d">${err}</p>` : ''}
+    <div class="note">トークンを<a id="repoKgLink" target="_blank" rel="noopener" style="color:#7cf9ff">キー・ターミナル</a>に登録しておくと、ここに入った状態で開きます（期限もそこで見張れます）。</div>
+    <div class="note" id="repoKgNote" style="display:none"></div>
     <div class="note">リポジトリ（owner/repo）</div>
     <input class="rp" id="repoIn" value="" placeholder="例: yourname/stock-defense-records（URL を貼っても可）" autocomplete="off" autocapitalize="off" spellcheck="false">
     <div class="note">トークン</div>
@@ -641,6 +644,18 @@ function showRepoSettings(err, typed, back) {
   // 入れた値は HTML に埋め込まず、あとから欄に入れる（トークンをページの HTML に出さない）
   document.getElementById('repoIn').value = typed ? typed.repo : repo;
   if (typed) document.getElementById('patIn').value = typed.pat;
+  // まだトークンを覚えていなければ、キー・ターミナルに登録してあるリポジトリとトークンを入れておく（保存は［つなぐ］で。黙って置き換えない）
+  if (window.keygate) {
+    document.getElementById('repoKgLink').href = keygate.setupUrl({ app:'stock-defense', role:'owner-rw', back:location.origin + location.pathname });
+    const kr = !typed && !pat && (repo || keygate.findRepo('stock-defense')), kp = kr && keygate.getToken(kr, 'owner-rw');
+    if (kp) {
+      if (!repo) document.getElementById('repoIn').value = kr;
+      document.getElementById('patIn').value = kp;
+      const n = document.getElementById('repoKgNote');
+      n.textContent = repo ? 'キー・ターミナルに登録してあるトークンを入れました。［つなぐ］で設定します。' : `キー・ターミナルに登録してあるリポジトリ（${kr}）とトークンを入れました。［つなぐ］で設定します。`;
+      n.style.display = 'block';
+    }
+  }
   document.getElementById('repoRecvBtn').onclick = startRepoRecv;
   paintRepoRecv();
 }
