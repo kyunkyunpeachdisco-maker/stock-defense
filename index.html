@@ -3239,7 +3239,7 @@ function renderMarket() {
 document.getElementById('exportBtn').onclick = exportRecord;
 document.getElementById('repoSaveBtn').onclick = () => saveRecordToRepo();
 document.getElementById('repoSetBtn').onclick = () => showRepoSettings();
-function renderLog() { document.getElementById('log').innerHTML = G.log.map(t => `<div>${t}</div>`).join(''); }
+function renderLog() { document.getElementById('log').innerHTML = G.log.map(t => `<div>${esc(t)}</div>`).join(''); } // ホストから届く記録もあるので、文字として出す
 function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); renderTop(); renderTurn(); renderHand(); renderMarket(); renderCos(); renderLayout(); renderTrack(); renderMenu(); }   // トラックは、タブが決まって見えるようになってから並べる
 // スマホの表示：タブと、今の手順に要るまとまりだけを出す（PC はいつも全部）
 const MOBILE = window.matchMedia('(max-width:680px)');
@@ -3362,7 +3362,7 @@ function renderChoice() {
   const send = v => act(G.viewer || 0, { t:'choose', v });
   if (c.kind === 'found') chooseCompany(c.data.ids.map(id => G.cos[id]), send);
   if (c.kind === 'survivor') chooseSurvivor(c.data.ids, send);
-  if (c.kind === 'dispose') chooseDisposal(me(), G.cos[c.data.co], G.cos[c.data.sv], c.data.pr, c.data.n, c.data.maxPairs, send);
+  if (c.kind === 'dispose') chooseDisposal(me(), G.cos[c.data.co], G.cos[c.data.sv], Number(c.data.pr) || 0, Number(c.data.n) || 0, Number(c.data.maxPairs) || 0, send); // 数は数にしてから出す
 }
 function hideModal() { document.getElementById('modal').style.display = 'none'; }
 function chooseCompany(free, cb) { modal('<h3>会社を設立する</h3><div class="note">どの会社にしますか。★が多いほど株価が高くなります。</div>', [...free.map(c => [`${c.name} ${'★'.repeat(c.tier + 1)}${POWERS ? '（' + POWER[c.id].name + '）' : ''}　${myShares(c.id)}`, () => cb(c.id), c.color]), ['盤と会社を見る', peekChoice]]); }
@@ -3581,7 +3581,7 @@ document.addEventListener('pointerup', () => clearTimeout(tipTimer));
 document.addEventListener('scroll', hideTip, true);
 
 // 結果を閉じて、盤や会社のタブを見られる（「もう一度」だけだと、閉じると始めの画面に戻っていた。ユーザー）。下の「結果を見る」でまた開く
-function showResult() { modal(`<h3>${G.lives > 0 ? '最終決算' : '全員の負け'}</h3><pre style="white-space:pre-wrap">${G.result}</pre>`, [['盤と会社を見る', () => { document.getElementById('modal').style.display = 'none'; }], ...(isClient() ? [] : [['もう一度', () => playAgain()]])]); }
+function showResult() { modal(`<h3>${G.lives > 0 ? '最終決算' : '全員の負け'}</h3><pre style="white-space:pre-wrap">${esc(G.result)}</pre>`, [['盤と会社を見る', () => { document.getElementById('modal').style.display = 'none'; }], ...(isClient() ? [] : [['もう一度', () => playAgain()]])]); }
 // メニュー：最初からやり直す・タイトルに戻る（通信で遊ぶとき、読み込み直すと部屋から出てしまうため。ユーザー）
 const isHost = () => !!(G.net && G.net.role === 'host'), isClient = () => !!(G.net && G.net.role === 'client');
 // 終わったあとの「もう一度」：ホストは同じ部屋のままやり直す。1人で遊ぶときは、設定を選び直せるようにタイトルへ戻る
@@ -3665,7 +3665,7 @@ function applyState(m) {
   G.tiles = {}; m.tiles.forEach(([x, y, type, lv]) => G.tiles[key(x, y)] = { type, x, y, lv, cool:0 });
   if (m.tiles.length !== lastTileCount) { lastTileCount = m.tiles.length; G.dist = distanceField(); }
   G.owner = m.owner; m.cos.forEach(([a, k], i) => { G.cos[i].active = !!a; G.cos[i].kills = k; });
-  m.players.forEach((o, i) => Object.assign(G.players[i], o));
+  m.players.forEach((o, i) => Object.assign(G.players[i], o, { name:cleanName(o.name) || G.players[i].name, color:safeColor(o.color, G.players[i].color) })); // 名前と色は形を確かめる
   me().hand = m.hand; me().cards = m.cards;
   G.market = m.market; G.availNet = m.avail; G.centralLeft = m.centralLeft;
   G.lives = m.lives; G.wave = m.wave; G.waveTimer = m.waveTimer; G.spawnQueue = Array(m.sq).fill('normal'); G.limit = m.limit; G.busy = m.busy;
@@ -3677,7 +3677,7 @@ function applyState(m) {
   });
   G.beams = m.beams.map(b => b[0] ? { ring:true, x:b[1] * S, y:b[2] * S, r:b[3] * S, color:b[4], life:b[5] } : { x1:b[1] * S, y1:b[2] * S, x2:b[3] * S, y2:b[4] * S, color:b[5], life:b[6], w:b[7] });
   const logChanged = m.log[0] !== G.log[0]; G.log = m.log; if (logChanged) renderLog();
-  G.nextWave = m.nextWave; G.lastSettle = m.lastSettle;
+  G.nextWave = m.nextWave; G.lastSettle = m.lastSettle ? esc(String(m.lastSettle).replace(/<[^>]*>/g, '')) : null; // ホストから届く決算の文は、文字として出す
   const pp = id => id >= 0 ? { p:G.players[id] } : null;
   G.taking = pp(m.pend.taking); G.exchanging = pp(m.pend.exchanging); G.discarding = pp(m.pend.discarding); G.swapping = pp(m.pend.swapping);
   G.choosing = m.pend.choosing ? { p:G.players[m.pend.choosing.pid], kind:m.pend.choosing.kind, data:m.pend.choosing.data, seq:m.pend.choosing.seq } : null;
@@ -3707,7 +3707,7 @@ function hostLobby(n, hostName) {
 // ホスト：参加者からのつなぎ。入る（始まる前）・戻る（合言葉つき）・行動・切れる
 function hostConn(conn) {
   conn.on('data', d => {
-    if (d.type === 'join' && !G.started) { G.net.pending.push({ conn, name:String(d.name || '参加者').slice(0, 12) }); drawLobby(); }
+    if (d.type === 'join' && !G.started) { G.net.pending.push({ conn, name:cleanName(d.name) || '参加者' }); drawLobby(); }
     if (d.type === 'rejoin' && G.started && G.net.keys && G.net.keys[d.seat] && G.net.keys[d.seat] === d.key) {
       const seat = +d.seat, q = G.players[seat];
       G.net.peers[seat] = conn; q.cpu = false; q.remote = true;
@@ -3765,7 +3765,7 @@ function hostStart() {
 }
 // 参加者：部屋に入る
 function joinRoom(room, name, back) {   // back：戻るときの { seat, key }
-  room = String(room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  room = String(room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); name = cleanName(name) || '参加者';
   modal(back ? `<h3>部屋 ${room} に戻っています…</h3><p class="note">ホストにつないでいます</p>` : `<h3>部屋 ${room} に入っています…</h3><p class="note">ホストの許可を待っています</p>`, [['やめる', () => { clearNetSave(); location.href = location.pathname; }]]);
   loadPeer().then(() => {
     const peer = new NetPeer();
@@ -3780,7 +3780,7 @@ function joinRoom(room, name, back) {   // back：戻るときの { seat, key }
         if (d.type === 'start') {
           useCourse(d.course); NPLAYERS = d.n; POWERS = !!d.powers; DIFF = DIFFS[d.diff] ? d.diff : 'normal'; NO_LIMIT = !!d.noLimit; resetG(); setup(); resize();
           G.viewer = d.seat; G.net = { role:'client', send:x => { if (!conn.lost) conn.send(x.type === 'act' ? { ...x, sn:G.net.sn } : x); }, fx:[] };
-          G.players.forEach((q, i) => { q.name = d.names[i]; q.cpu = false; });
+          G.players.forEach((q, i) => { q.name = cleanName((d.names || [])[i]) || q.name; q.cpu = false; });
           G.started = true; hideModal(); renderAll(); renderLog(); retryCount = 0;
           if (d.key) { try { localStorage.setItem(NET_SAVE_KEY, JSON.stringify({ role:'client', room:d.room || room, seat:d.seat, key:d.key, name })); } catch (e) {} }
           tellRepoState();
@@ -3792,7 +3792,7 @@ function joinRoom(room, name, back) {   // back：戻るときの { seat, key }
             G.netRecBuf[d.i] = d.part;
             if (d.i === d.n - 1) {
               try { G.netRec = JSON.parse(G.netRecBuf.join('')); } catch (e) {}
-              G.netRecBuf = null; G.recSaver = d.saver; renderTurn();
+              G.netRecBuf = null; G.recSaver = d.saver ? { seat:Number(d.saver.seat), name:cleanName(d.saver.name) } : null; renderTurn();
               if (clientSaves() && repoReady() && lsGet(REPO_AUTO_KEY) === '1') saveRecordToRepo(true);
             }
           }
@@ -3818,10 +3818,16 @@ function retryJoin(room, name, back) {
   modal(`<h3>ホストとつなぎ直しています…（${retryCount}回目）</h3><p class="note">ホストが部屋を開き直すと、自動でつながります</p>`, [['最初に戻る', () => { clearNetSave(); location.href = location.pathname; }]]);
   setTimeout(() => joinRoom(room, name, back), 3000);
 }
+// 外から来た文字（招待リンクの値・ほかの端末から届く名前や記録）を、画面に HTML として出さないための道具（claude-template #118）
+// esc：HTML の記号を文字に替える。cleanName：名前から HTML の記号を取り除く（名前は画面のあちこちで HTML の中に並ぶので、入ってきたところで取り除く）
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c]); }
+function cleanName(v, n = 12) { return String(v == null ? '' : v).replace(/[<>&"'`]/g, '').trim().slice(0, n); }
+function safeColor(v, d) { return /^#[0-9a-f]{3,8}$/i.test(String(v || '')) ? v : d; }
 function showJoin(room) {
+  room = String(room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); // 招待リンクの ?room= は、部屋番号の形だけ通す
   modal(`<h3>部屋に入る</h3><p><input id="roomIn" placeholder="部屋番号（4文字）" value="${room || ''}" style="font-size:16px;width:10em"></p>
-    <p><input id="nameIn" placeholder="名前" value="${(() => { try { return localStorage.getItem('stock-defense-name') || ''; } catch (e) { return ''; } })()}" style="font-size:16px;width:10em"></p>`,
-    [['入る', () => { const nm = document.getElementById('nameIn').value.trim() || '参加者'; try { localStorage.setItem('stock-defense-name', nm); } catch (e) {} joinRoom(document.getElementById('roomIn').value, nm); }], ['戻る', () => showStart()]]);
+    <p><input id="nameIn" placeholder="名前" value="${esc((() => { try { return localStorage.getItem('stock-defense-name') || ''; } catch (e) { return ''; } })())}" style="font-size:16px;width:10em"></p>`,
+    [['入る', () => { const nm = cleanName(document.getElementById('nameIn').value) || '参加者'; try { localStorage.setItem('stock-defense-name', nm); } catch (e) {} joinRoom(document.getElementById('roomIn').value, nm); }], ['戻る', () => showStart()]]);
 }
 
 // ===== ループ =====
@@ -3998,7 +4004,7 @@ function showStart() {
         <img src="${courseMini(i)}" alt="" style="width:72px;flex:none"><span><b style="color:#7cf9ff">${c.name}</b><br><span class="note" style="color:var(--text)">${c.note}。</span></span></button>`).join('') +
       `<div class="note" style="font-size:11px"><span style="color:#ff4dff">■</span>入口 <span style="color:#fff">■</span>出口 <span style="color:#8a94b4">■</span>置けない <span style="color:#e0bc40">■</span>ウイルスが速くなる <span style="color:#4cc070">■</span>ウイルスが回復する</div>`,
       [[mode === 'host' ? '部屋を作る' : '始める', () => {
-        if (mode === 'host') { let nm = ''; try { nm = localStorage.getItem('stock-defense-name') || ''; } catch (e) {} hostLobby(n, nm || 'ホスト'); }
+        if (mode === 'host') { let nm = ''; try { nm = localStorage.getItem('stock-defense-name') || ''; } catch (e) {} hostLobby(n, cleanName(nm) || 'ホスト'); }
         else { clearSave(); clearNetSave(); NPLAYERS = n; startGame(); } }], ['戻る', rules]]);
     document.querySelectorAll('#mbox [data-c]').forEach(b => b.onclick = () => { useCourse(+b.dataset.c); G.dist = distanceField(); courses(); });
   };
