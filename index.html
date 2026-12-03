@@ -3981,7 +3981,7 @@ function showStart() {
       <div style="color:#7cf9ff;font-weight:bold;margin-top:6px">タワーディフェンス × 株ゲー</div></div>
       <p class="note" style="text-align:center">タワーを建てて会社を作り、ウイルスの波から街を守りつつ、自身の資産を最大化する、半協力型対戦ゲームです。<br>あのころのタワーディフェンスと、そのまたあのころの株ゲームの駆け引きが1つに！</p>`,
       [...cont, ['ひとりで遊ぶ（CPUと）', () => pickMode('solo')], ['部屋を作る', () => pickMode('host')], ['部屋に入る', () => showJoin('')],
-       ['遊び方', () => showHowTo(0, title)]]);
+       ['遊び方', () => showHowTo(0, title)], ['保存先の設定', () => showRepoSettings(title)]]); // 記録の保存先は、遊ぶ前に設定できるように（#155）。閉じるとタイトルに戻る
     document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });   // 縦に並べる
   };
   // 2. ルールを選ぶ：1項目1行
