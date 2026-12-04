@@ -447,10 +447,23 @@ function recSnapshot(kind) {
     centralLeft:G.centralLeft });
 }
 // 書き出しとリポジトリへの保存で同じ中身を使う
-// v2 で who（誰のプレイか）を足した。前からの項目は名前も形も変えない
+// v2 で who（誰のプレイか）を足した。v3 で、開始・終わりの時刻と所要時間（startedAt・endedAt・durationSec）、早回しの段ごとの時間（pace）、
+// 最終順位（standings）を足した（#161）。前からの項目は名前も形も変えない
 function buildRecord() {
-  return { app:'stock-defense', v:2, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search },
-    over:!!G.over, win:G.over ? G.lives > 0 : null, result:G.result || null, final:G.final || null, history:G.history || [], moves:G.moves || [], log:G.fullLog || [], stats:G.stats, who:recWho() };
+  const end = G.endedAt || Date.now(), iso = t => (t ? new Date(t).toISOString() : null);
+  return { app:'stock-defense', v:3, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search, speed:SPEED },
+    over:!!G.over, win:G.over ? G.lives > 0 : null, result:G.result || null, final:G.final || null, history:G.history || [], moves:G.moves || [], log:G.fullLog || [], stats:G.stats, who:recWho(),
+    startedAt:iso(G.startedAt), endedAt:iso(G.endedAt), durationSec:G.startedAt ? Math.round((end - G.startedAt) / 1000) : null, pace:recPace(), standings:G.standings || null };
+}
+// 早回しの段（1・2・3 倍）ごとに、遊んでいた実時間（秒）と、一時停止していた実時間。続きから再開した局は、前の分も足してある
+function recPace() {
+  const p = G.pace; if (!p) return null;
+  const r1 = x => Math.round((x || 0) * 10) / 10;
+  return { ff:{ 1:r1(p.ff[1]), 2:r1(p.ff[2]), 3:r1(p.ff[3]) }, paused:r1(p.paused) };
+}
+// 最終順位：守りきったら、最終決算のあとのお金で順位を付ける（同じ額は同じ順位）。全員の負けなら順位は null。ライフは全員で共通の値
+function recStandings(win) {
+  return G.players.map((q, i) => ({ p:i, name:q.name, cpu:!!q.cpu, rank:win ? 1 + G.players.filter(o => o.money > q.money).length : null, money:q.money, lives:G.lives }));
 }
 // 記録に付ける名前（この端末の設定）。同じリポジトリを本人と Muse などで共用するので、誰の記録か分かるようにする。未設定は null
 const REC_NAME_KEY = 'stock-defense-record-name';
@@ -545,8 +558,8 @@ const REPO_GUIDE = `# Stock Defenders／ウォール街の防衛者たちの対�
 - 途中で保存したものは \`over\` が false です。同じ局の途中の記録が何回か入っていることがあります
 
 ## JSON の中身
-- \`app\`：いつも "stock-defense"。\`v\`：記録の形の版（今は 2。2 で \`who\` を足した。1 の記録には \`who\` がありません）。\`ver\`：アプリの版。\`savedAt\`：保存した時刻（ISO 形式、UTC）
-- \`settings\`：\`course\`（コースの番号 0〜3：ゲートウェイ／はさみうち／縦断／対角）、\`n\`（人数）、\`diff\`（難しさ easy／normal／hard）、\`level\`（CPU の強さ strong／normal／easy）、\`powers\`（会社の能力のあり・なし）、\`noLimit\`（考える時間なし）、\`params\`（URL のパラメーター。\`?auto\` なら全員 CPU）
+- \`app\`：いつも "stock-defense"。\`v\`：記録の形の版（今は 3。2 で \`who\` を、3 で \`startedAt\`・\`endedAt\`・\`durationSec\`・\`pace\`・\`standings\` と \`settings.speed\` を足した。前の版の記録には、あとから足した項目がありません）。\`ver\`：アプリの版。\`savedAt\`：保存した時刻（ISO 形式、UTC）
+- \`settings\`：\`course\`（コースの番号 0〜3：ゲートウェイ／はさみうち／縦断／対角）、\`n\`（人数）、\`diff\`（難しさ easy／normal／hard）、\`level\`（CPU の強さ strong／normal／easy）、\`powers\`（会社の能力のあり・なし）、\`noLimit\`（考える時間なし）、\`params\`（URL のパラメーター。\`?auto\` なら全員 CPU）、\`speed\`（時間の進みの倍率。動作確認用の \`?speed=\`。ふつうは 1。v3 から）
 - \`over\`：終わったか。\`win\`：最後の WAVE まで守りきったか（全員の負けなら false、途中なら null）。\`result\`：結果の画面の文（順位・お金の内訳・会社ごとの株の枚数）
 - \`final\`：守りきったときの、最終決算の直前の様子。\`price\`（会社ごとの株価。添え字は会社の番号）、\`shares\`（人ごとの、会社ごとの公開した株の枚数）、\`cardsLeft\`（人ごとの手札の株券の枚数）、\`activeIds\`（残っていた会社）。負けたときは null
 - \`history\`：盤面のまとめの列。\`kind\` が "wave"（WAVE が終わるたび）か "end"（終わったとき）。ほかに \`wave\`、\`lives\`（ライフ）、\`centralLeft\`（残りの投資信託の口数）、
@@ -565,9 +578,15 @@ const REPO_GUIDE = `# Stock Defenders／ウォール街の防衛者たちの対�
   - \`device\`：この記録を保存した端末の「記録に付ける名前」（アプリの「保存先の設定」で決める）。決めていなければ null
   - \`seat\`：保存した端末の席の番号（\`players\` の並び。0 はホスト）。全員 CPU の試しでは null
   - \`players[]\`：席ごとに \`name\` と \`human\`（人なら true、CPU なら false）。solo の人の \`name\` は「記録に付ける名前」（決めていなければ null）。room の \`name\` は部屋で使っていた名前で、ホストの席には \`host\`: true
+- \`startedAt\`・\`endedAt\`：局を始めた時刻と、終わった時刻（ISO 形式、UTC。v3 から）。途中の記録の \`endedAt\` は null。v3 より前に始めた局を続きから遊んだときは、\`startedAt\` が null
+- \`durationSec\`：始めてから、終わるまで（途中の記録なら、保存するまで）の実時間（秒。v3 から）。続きから遊んだ局は、閉じていた間の時間も入る
+- \`pace\`：遊んでいた実時間の内訳（秒。v3 から）。\`ff\` は早回しの段（"1"・"2"・"3" 倍）ごとの時間、\`paused\` は一時停止していた時間。ページを閉じていた間は入らないので、遊んだ時間を見るときは \`durationSec\` より \`pace\` の合計を使ってください。部屋の対局では、ホストの端末で数えた時間
+- \`standings\`：最終順位（v3 から。途中の記録では null）。席ごとに \`p\`（席の番号。\`players\` の並び）、\`name\`、\`cpu\`、\`rank\`（守りきったときの、最終決算のあとのお金での順位。同じ額は同じ順位。全員の負けなら null）、\`money\`（最終の資産。守りきったときは最終決算のあとのお金）、\`lives\`（残りライフ。ライフは全員で共通なので、全員同じ値）
 
 ## できる分析の例
 - 勝ち負けと、コース・人数・難しさ・CPU の強さの関係（\`settings\` と \`win\`）
+- 人ごとの勝ち数・平均順位・平均の資産（\`standings\`。v3 より前の記録は、\`result\` の文から読む）
+- 1局にかかる時間と、早回しの使い方（\`pace\`・\`durationSec\`）
 - WAVE ごとのお金・株価・ライフの動き（\`history\`）、誰がいつ何を公開・設立したか（\`moves\`）
 - 置いたタワーの種類と守りの関係、合併の起き方（\`stats\`、\`moves\` の place／upgrade）
 - 人が遊んだ局（\`history[].players[].cpu\` が false の人がいる）と、全員 CPU の局（\`settings.params\` に auto）は分けて見てください
@@ -1402,7 +1421,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.102'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.103'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2447,8 +2466,8 @@ function absorbFx(x, y, tx, ty) {
 // ===== 終わり =====
 function finish(win) {
   if (G.over) return;
-  G.over = true; sfx(win ? 'win' : 'lose');
-  if (!win) { G.result = `ライフが0になった。全員の負け（${G.wave}回目のWAVE）`; log(G.result); recSnapshot('end'); renderAll(); showResult(); repoAutoSave(); return; }
+  G.over = true; sfx(win ? 'win' : 'lose'); G.endedAt = Date.now();
+  if (!win) { G.standings = recStandings(false); G.result = `ライフが0になった。全員の負け（${G.wave}回目のWAVE）`; log(G.result); recSnapshot('end'); renderAll(); showResult(); repoAutoSave(); return; }
   log('最後のWAVEを守りきった。最終決算');
   G.final = { price:G.cos.map(co => co.active ? price(co) : 0), shares:G.players.map(q => [...q.shares]), cardsLeft:G.players.map(q => q.cards.length), activeIds:G.cos.filter(c => c.active).map(c => c.id) };
   for (const co of G.cos.filter(c => c.active)) bonuses(co);
@@ -2457,6 +2476,7 @@ function finish(win) {
   for (const p of G.players) if (p.shares[CENTRAL]) { p.money += p.shares[CENTRAL] * tp; earn(p, '投資信託の売却', p.shares[CENTRAL] * tp); }
   log(`投資信託を、1口 ${tp} でお金に換えた`);
   G.players.forEach(q => { if (q.bank) { q.money += q.bank; earn(q, '預かりの配当', q.bank); q.bank = 0; } });
+  G.standings = recStandings(true);
   const rank = [...G.players].sort((a, b) => b.money - a.money);
   // 結果：順位と、お金の内訳・会社ごとの公開した株（筆頭◎・次点○）も出す（最終ポイントだけだと、なぜその順位か分からなかった。ユーザー）
   const inc = (p, ks) => ks.reduce((a, k) => a + ((p.income || {})[k] || 0), 0);
@@ -3874,7 +3894,9 @@ function turboLoop() {
 let lastDraw = 0;
 function loop(now) {
   if (TURBO) return turboLoop();
+  const real = Math.min(1, Math.max(0, (now - last) / 1000));   // 記録の pace に足す実時間（ページが隠れていて止まっていた分は、1秒までにする）
   const dt = paused ? 0 : Math.min(.05, (now - last) / 1000) * SPEED * FF; last = now;   // 一時停止中は時間を進めない
+  if (G.started && !G.over && G.pace) { if (paused) G.pace.paused += real; else G.pace.ff[FF] = (G.pace.ff[FF] || 0) + real; }
   if (G.started) G.clock = (G.clock || 0) + dt;
   document.body.classList.toggle('pre', !G.started);
   const client = G.net && G.net.role === 'client';
@@ -3909,7 +3931,7 @@ window.addEventListener('resize', () => { resize(); draw(); });
 // 続きから遊ぶ：ひとりで遊ぶときだけ、波と波の間（敵がいなくて、選ぶ途中でもないとき）に、この端末に保存する
 const SAVE_KEY = 'stock-defense-save';
 const SAVE_FIELDS = ['tiles', 'owner', 'bag', 'later', 'players', 'cos', 'lives', 'wave', 'waveTimer', 'calib', 'waveLeaks', 'limit', 'roundOrder', 'deck', 'market', 'discards',
-  'centralLeft', 'stats', 'seq', 'log', 'nextWave', 'lastSettle', 'planKey', 'planScore', 'clock', 'revLog', 'mergeLog', 'removed', 'wormNext', 'history', 'moves', 'fullLog'];
+  'centralLeft', 'stats', 'seq', 'log', 'nextWave', 'lastSettle', 'planKey', 'planScore', 'clock', 'revLog', 'mergeLog', 'removed', 'wormNext', 'history', 'moves', 'fullLog', 'startedAt', 'pace'];
 const canSave = () => G.started && !G.over && !AUTO && !(G.net && G.net.role === 'client') && !waveActive() && !G.busy && !G.choosing && !G.taking && !G.exchanging && !G.discarding && !G.swapping && !G.waitPlace;
 function saveGame() {
   if (!canSave()) return;
@@ -3925,7 +3947,7 @@ function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
 function resumeGame(sv) {
   useCourse(sv.course); NPLAYERS = sv.n; POWERS = !!sv.powers; DIFF = DIFFS[sv.diff] ? sv.diff : 'normal'; CPU_LEVEL = CPU_LEVELS.includes(sv.level) ? sv.level : 'normal'; NO_LIMIT = !!sv.noLimit;
   setup(); resize();
-  Object.assign(G, sv.g); PLAN = new Set(sv.plan || []);
+  Object.assign(G, sv.g); PLAN = new Set(sv.plan || []); G.endedAt = null; G.standings = null;
   G.dist = distanceField(); G.actor = null; G.busy = false; G.selected = null; G.menu = null;
   G.started = true; renderAll(); renderLog();
   log(`続きから：${sv.g.wave ? `WAVE ${sv.g.wave}のあと` : '最初のWAVEの前'}から再開`);
@@ -3948,7 +3970,7 @@ function reopenHost(sv) {
 function startGame() {
   setup(); resize(); renderAll(); renderLog();
   log('ゲーム開始。タイルを置いてタワーを建てよう');
-  G.started = true; announce('Stock Defenders', COURSES[COURSE].name);
+  G.started = true; G.startedAt = Date.now(); G.pace = { ff:{}, paused:0 }; G.endedAt = null; G.standings = null; announce('Stock Defenders', COURSES[COURSE].name);
 }
 // コースの小さな盤の図：入口（桃）・出口（白）・じゃまなマス（灰）・速くなるマス（黄）・回復するマス（緑）
 function courseMini(i) {
