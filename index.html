@@ -1439,7 +1439,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.108'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.109'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -4151,7 +4151,7 @@ function rpBuild(r) {
   const names = Array.from({ length:n }, (_, i) => cleanName(nm0[i] && nm0[i].name) || `プレイヤー${i + 1}`), cpu = Array.from({ length:n }, (_, i) => !!(nm0[i] && nm0[i].cpu));
   // 盤を作り直しながら、見る場所（始まり・手・WAVE の終わり・終わり）を並べる
   const tiles = {}, owner = {}, steps = [], money = Array(n).fill(null), tt = Array(n).fill(0);
-  let market = null, base = -1, hi = 0, lastPlace = null;
+  let market = null, base = -1, hi = 0, lastPlace = null, used0 = 0;   // used0：最初のまとめより前の手で減った投資信託の口数（始まりの残りを出すため。#181）
   const sz = id => Object.values(owner).filter(o => o === id).length;
   const add = o => steps.push({ ...o, base, money:[...money], t:[...tt], market:market && [...market],
     tiles:Object.values(tiles).map(t => [t.x, t.y, t.type, t.lv]), owner:{ ...owner } });
@@ -4179,6 +4179,7 @@ function rpBuild(r) {
     }
     if (m.type === 'found' && m.co !== null && m.co < CENTRAL && lastPlace) { groupOf(...lastPlace, tiles).forEach(g => owner[g] = m.co); fx = { kind:'found', co:m.co }; }
     if (m.type === 'upgrade' && m.at && tiles[key(...m.at)] && m.lv) { tiles[key(...m.at)].lv = m.lv; fx = { kind:'upgrade', at:m.at }; }
+    if (hi === 0) used0 += (m.type === 'take' && m.co === CENTRAL) || m.type === 'exchange' ? 1 : m.type === 'discard' && m.co === CENTRAL ? -1 : 0;
     if (m.money !== null) money[m.p] = m.money;
     if (m.t !== null) tt[m.p] = m.t;
     if ((m.type === 'take' || m.type === 'reset') && m.market) market = m.market;
@@ -4199,6 +4200,7 @@ function rpBuild(r) {
   });
   const viewer = r.who && rpInt(r.who.seat, 0, n - 1) !== null ? +r.who.seat : 0;
   return { n, course:rpInt(st.course, 0, COURSES.length - 1) || 0, powers:st.powers !== false, diff:DIFFS[st.diff] ? st.diff : 'normal', names, cpu, viewer,
+    central0:hist.length && hist[0].centralLeft !== null ? Math.max(0, hist[0].centralLeft + used0) : CENTRAL_CARDS,
     hist, moves, steps, log, result:typeof r.result === 'string' ? r.result.slice(0, 5000) : '', over:!!r.over && steps.some(s => s.kind === 'end'), i:0 };
 }
 // 読んだ記録で、見る画面を始める。設定（コース・人数・能力・難しさ）はその対局に合わせる
@@ -4247,7 +4249,7 @@ function rpShow(i, fx) {
     q.money = s.money[k] !== null ? s.money[k] : bp ? bp.money : START_MONEY; q.bank = bp ? bp.bank : 0;
     q.shares = bp ? [...bp.shares] : Array(8).fill(0); q.cards = bp ? [...bp.cards] : []; q.t = s.t[k]; q.hand = []; });
   G.lives = b ? b.lives : LIVES; G.wave = s.kind === 'move' ? R.moves[s.i].w : b ? b.wave : 0;
-  G.centralLeft = b && b.centralLeft !== null ? b.centralLeft : JSON.parse(G0).centralLeft;
+  G.centralLeft = b && b.centralLeft !== null ? b.centralLeft : R.central0;
   G.market = s.market || (b && b.market) || []; G.deck = []; G.discards = [];
   G.availNet = b && b.avail ? b.avail : G.cos.map((c, id) => Math.max(0, SHARES_BY_CO[id] - G.players.reduce((a, q) => a + q.shares[id] + q.cards.filter(x => x === id).length, 0)));
   G.limit = Math.max(8, ...G.players.map(q => q.t));
