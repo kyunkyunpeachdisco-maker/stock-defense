@@ -1407,22 +1407,30 @@ function coverCells(c, range) {
 // 作り直し（2つ目の形）：敵1体が受ける火力は、そのマスのタワーの火力を、そのマスを通る敵の割合（全部の入口を合わせた流れ。全員なら1）で
 // 分けた分（割合が小さいほど取り合う敵が少ない。0.25 で頭打ち）。それを入口から出口までの道ごとに足し、いちばん少ない道で見る。
 // タワーのない道が1本でもあれば、そこを通る敵は削られないので守りは弱いと見る（前の形は平均で見たので、広い盤で強いと思い込んだ）
+// はさみうちの WAVE 1〜10 は、片方の入口から全部の敵が来る（spawn）。両方の入口から半分ずつ来るとして流れを数えると、敵1体が受ける火力を2倍に見ていた
+// （全員つよい CPU の24局で、守りきったのは7局。負けは WAVE 3〜5 に固まっていた。Gemini の第2戦も WAVE 3 の盤を「負ける見込み 37%」と見て、次の波で7点失った。#183）。
+// その波は、入口ごとに「全部の敵がその入口から来る」として流れを数え、いちばん手薄な入口で見る（どちらの入口の波も来るので、両方そろえる）。?solo=0 で前の形
+const SOLO = PARAMS.get('solo') !== '0';
+const soloWave = () => SOLO && COURSE === 1 && (waveActive() ? G.wave : G.wave + 1) <= 10;
 function forkDefense(dist, towers) {
-  const dpsAt = new Map(), slowAt = new Map(), F = new Map();
+  const dpsAt = new Map(), slowAt = new Map(), solo = soloWave();
+  let F = new Map();
   for (const t of towers) for (const k of coverCells(t.c, t.range)) { dpsAt.set(k, (dpsAt.get(k) || 0) + t.dps); slowAt.set(k, Math.max(slowAt.get(k) || 0, t.slow)); }
   const pow = k => (dpsAt.get(k) || 0) / (1 - (slowAt.get(k) || 0));
   const nxMemo = new Map(), nextOf = k => { let r = nxMemo.get(k); if (!r) { const d = dist[k]; if (!d) r = []; else { const [x, y] = k.split(',').map(Number); r = neighbors(x, y).map(([a, b]) => key(a, b)).filter(kk => dist[kk] === d - 1); } nxMemo.set(k, r); } return r; };
-  // 1. 全部の入口を合わせた流れ
-  for (const [ex, ey] of ENTRANCES) {
-    let level = new Map([[key(ex, ey), 1 / ENTRANCES.length]]), guard = 0;
+  // 1. 全部の入口を合わせた流れ（片方の入口から来る波は、その入口だけの流れ）
+  const flowOf = ents => { const F1 = new Map(); for (const [ex, ey] of ents) {
+    let level = new Map([[key(ex, ey), 1 / ents.length]]), guard = 0;
     while (level.size && guard++ < 300) {
       const next = new Map();
-      for (const [k, f] of level) { F.set(k, (F.get(k) || 0) + f); const nx = nextOf(k); for (const kk of nx) next.set(kk, (next.get(kk) || 0) + f / nx.length); }
+      for (const [k, f] of level) { F1.set(k, (F1.get(k) || 0) + f); const nx = nextOf(k); for (const kk of nx) next.set(kk, (next.get(kk) || 0) + f / nx.length); }
       level = next;
     }
-  }
+  } return F1; };
+  if (!solo) F = flowOf(ENTRANCES);
   // 2. 入口ごとに、出口までの道のうち受ける火力がいちばん少ない道
   return ENTRANCES.map(([ex, ey]) => {
+    if (solo) F = flowOf([[ex, ey]]);
     let level = new Map([[key(ex, ey), 0]]), best = Infinity, guard = 0;
     while (level.size && guard++ < 300) {
       const next = new Map();
@@ -1439,7 +1447,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.109'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.110'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -1457,7 +1465,7 @@ function danger(def) {
   const hp = (6 + effWave(n) * HP_GROWTH) * (AHEAD ? waveHard(n) : 1.15), secPerCell = 1 / 1.4, count = 6 + 2 * effWave(n);
   const per = def * secPerCell / Math.max(1, count * .25);   // 火力は、同時に射程に入る敵どうしで分け合う
   const lifeFactor = Math.sqrt(LIVES / Math.max(1, G.lives));
-  return hp / Math.max(1, per) * lifeFactor * G.calib;   // calib：前の波で敵が届いたら慎重になる
+  return hp / Math.max(1, per) * lifeFactor * calibOf(FP_P);   // calib：前の波で敵が届いたら慎重になる
 }
 // 迷路を作る CPU の守りの見積もり：次の波の敵が入口から1マスずつ進むのを再現し、出口に着いたときに残っている体力の割合から、
 // 次の波で減るライフの見込みを出す。道が長く、タワーの前を何度も通るほど、敵は削られる（折り返しの迷路が得と見える）。
@@ -1498,6 +1506,11 @@ const leakDanger = E => E * G.calib / Math.max(1, G.lives * LEAK_DIV);
 const estimate = (tiles, dist) => LEAK ? leakEstimate(tiles, dist) : defense(tiles, dist);
 const dangerOf = v => LEAK ? leakDanger(v) : danger(v);
 const defGain = (v0, v1) => LEAK ? (v0 - v1) * 150 : (v1 - v0) * .5;   // 守りがどれだけ良くなったか（得点の単位にそろえる）
+// 慎重になりすぎない（つよい CPU の標準。?tac=calm で試す、?lead=0 で外す。#183）：敵が届いた波のあとの慎重さの倍率（1.4倍ずつ重なる）を、CALM_MAX で止める。
+// Gemini の第5戦で倍率が WAVE 3 から 2.5〜3.5 のまま下がらず、ライフ2と重なって負ける見込みが 100% に張りついた。そうなると株の手の値打ちが0に近づき
+// （WAVE 10 の CPU2：オメガ2枚の公開は本来 9,000 ほどの得なのに 7）、守りの手の差も見えなくなって、くじと設計図の上乗せで手を選んでいた。実際にはそこから1点も失わずに守りきった
+const CALM_MAX = +(PARAMS.get('calmmax') || 1.2);
+const calibOf = p => p && tac(p, 'calm') ? Math.min(G.calib, CALM_MAX) : G.calib;
 // 負ける見込み。0% や 100% に張りつくと、どの手も差がなく見えてしまうので、なめらかな曲線にする
 const loseChance = u => 1 / (1 + Math.exp(-(u - 1) * 3));
 // 会社の、終わりまでに見込める株価
@@ -1520,7 +1533,7 @@ const TR = PARAMS.get('dbg') ? o => (G.stats.tr = G.stats.tr || []).push(o) : ()
 const TAC = new Set((PARAMS.get('tac') || '').split(',').filter(Boolean));
 // 暫定で、つよい CPU の標準にした戦術（?lead=0 で外す）：margin・focus・refound（筆頭を固める・筆頭を取りにいく・立て直し）。
 // 席を入れ替えた300組で、平均順位 2.40 対 2.60（誤差の3.7倍）、終わりのボーナスが約 +1200
-const STD_TAC = PARAMS.get('lead') === '0' ? new Set() : new Set(['margin', 'focus', 'refound', 'full', 'rst', 'xchg', 'cash2', 'rdw3', 'found2', 'rsv']);   // full・rst・xchg は、出た場面を数局読んでから比べた：100組で順位 2.36 対 2.64（2.9倍）、終わりのボーナス +1800、守りは全員どうしで 87 → 90
+const STD_TAC = PARAMS.get('lead') === '0' ? new Set() : new Set(['margin', 'focus', 'refound', 'full', 'rst', 'xchg', 'cash2', 'rdw3', 'found2', 'rsv', 'calm', 'bust']);   // calm・bust は Gemini の対局記録の場面で確かめて入れた（#183）。CPU どうしの90組では順位 2.48 対 2.52 で悪くならず。full・rst・xchg は、出た場面を数局読んでから比べた：100組で順位 2.36 対 2.64（2.9倍）、終わりのボーナス +1800、守りは全員どうしで 87 → 90
 const tac = (p, name) => (TAC.has(name) && tryOn(p)) || (STD_TAC.has(name) && !!p.strong);
 const UPCOV = PARAMS.get('upcov') !== '0';   // 敵の道に届かないタワーを、株をもらうためだけに強化しない
 const keepFp = (p, id, fp) => p.keep && p.keep[id] ? Math.max(fp, price(G.cos[id]) + 400) : fp;
@@ -1617,11 +1630,29 @@ function focusValue(p, id, mine, fp) {
 // 自分が筆頭か並びで、差が1枚以内なら、もう1枚で抜かれにくくなる分を足す（ほかの人の手札は見えないので、手札の多い人がいるほど強く見る）
 function marginValue(p, id, mine, fp) {
   const top = Math.max(0, ...G.players.filter(q => q !== p).map(q => q.shares[id]));
-  if (mine < top || mine - top > 1 || mine < 2) return 0;
+  // 1人だけの株主で1枚しか持っていないときも、もう1枚で並ばれにくくなる（?tac=bust のとき。#183：Gemini も CPU も、1枚だけの株主を1枚で崩せる）
+  if (mine < top || mine - top > 1 || (mine < 2 && !(mine === 1 && top === 0 && tac(p, 'bust')))) return 0;
   const hidden = Math.max(0, ...G.players.filter(q => q !== p).map(q => q.cards.length));
   return bonusShare(p, id, top + 1) * fp * MARGIN_W * Math.min(1, hidden / 4);
 }
 const MARGIN_W = +(PARAMS.get('marginw') || .15);
+// 相手の筆頭を崩す（つよい CPU の標準。?tac=bust で試す、?lead=0 で外す。#183）：公開すると、ほかの人のボーナス・配当の取り分が減る分も得と見る。
+// 1人だけの株主は筆頭と次点の両方（15倍）を受け取るので、1枚出して並ぶだけで相手の取り分が半分になる。いちばんの相手（お金の見込みが自分の8割以上でいちばん多い人）の分はそのまま、ほかの人は半分に見る。
+// Gemini の第5戦：クオークを1枚だけ持って1人だけの株主のまま育て、8回目の決算で 4,800、自分のタイルで合併させて 12,000。CPU 3人とも手札にクオークを持っていたのに公開しなかった
+const BUST_W = +(PARAMS.get('bustw') || .5);
+let bustLead = null;
+function bustValue(p, id, n, fp) {
+  if (!tac(p, 'bust') || id === CENTRAL) return 0;
+  const others = G.players.filter(q => q !== p), ck = G.seq + ':' + p.id;
+  if (!bustLead || bustLead.k !== ck) { const w = G.players.map(q => wealth(q)), lead = others.reduce((a, q) => !a || w[q.id] > w[a.id] ? q : a, null); bustLead = { k:ck, lead, on:!!lead && w[lead.id] >= w[p.id] * .8 }; }   // 1回の手番の中では同じなので使い回す
+  const { lead, on:leadOn } = bustLead;
+  let v = 0;
+  for (const q of others) {
+    const b0 = bonusShare(q, id, q.shares[id]); p.shares[id] += n; const b1 = bonusShare(q, id, q.shares[id]); p.shares[id] -= n;
+    if (b0 > b1) v = Math.max(v, (b0 - b1) * (q === lead && leadOn ? 1 : .5));
+  }
+  return v * fp * BUST_W;
+}
 // 資金計画（?tac=plan、試し中。ユーザー：「合併を一度もせずにトップは無理。本命を安いうちに仕込むだけでなく、吸収されそうな会社の株を持っておいて、合併でお金を補充して、貯めておいた本命を公開する」
 // 「本命が払えるうちは安いうちに出していいが、それで資金がなくなったら元も子もない」）
 // 本命：公開した株と手札を合わせて、いちばん厚く持っている会社（2枚以上）
@@ -2019,7 +2050,7 @@ function cpuAct(p) {
     // 守りが危ないときは、守りの足しにならない置き方（ノードなど）を、株をもらうためだけには打たない（暫定で全員。?guard=0 で前の形。ユーザーの局：30枚中11枚がノードで5波目に全員の負け）。
     // ほかの株の案とまとめて全員 CPU の100局ずつで、守りきる割合が 87% → 92%、残りライフが +1.0。この打ち方をする席だけを見ると順位はわずかに下がる
     const lazy = GUARD && L0 > GUARD_L && safety <= 0;
-    opts.push({ v:safety + (1 - L0) * (growth + (lazy ? 0 : stake + bestCard) + mergeGain(p, t) - absIds.reduce((a, id) => a + premGain(id), 0) + rv + fnd + spoil) + plan, hi:i, time:placeTime(t0, t.x, t.y), run:() => placeTile(p, i, () => takeStep(p, afterAction), [t.x, t.y]) });
+    opts.push({ v:safety + (1 - L0) * (growth + (lazy ? 0 : stake + bestCard) + mergeGain(p, t) - absIds.reduce((a, id) => a + premGain(id), 0) + rv + fnd + spoil) + plan, hi:i, at:k, time:placeTime(t0, t.x, t.y), run:() => placeTile(p, i, () => takeStep(p, afterAction), [t.x, t.y]) });
     }
   });
   // 取り除く：守りの変化と、経路で株価がどう動くか（自分が株を持つ会社に倒させる道に変わるなら得）
@@ -2052,7 +2083,7 @@ function cpuAct(p) {
     // 強化しても敵の道に1マスも届かないタワーは、株をもらうためだけの強化になるので、株の分の値打ちを数えない（?upcov=0 で前の形）。
     // 全員 CPU の300局ずつで、守りきる割合が 75% → 82%、残りライフが +1.1。この打ち方をする席だけを見ると順位はわずかに下がる（自分は株を1枚あきらめ、全員の守りが良くなる）
     const idle = UPCOV && cover === 0;
-    opts.push({ v:safety + (1 - L0) * (defGain(def0, def1) * (stake ? 1 : .2) + (idle ? 0 : stake + bestCard) + rv), time:TYPES[t.type].time, run:() => { upgradeTile(p, k); takeStep(p, afterAction); } });
+    opts.push({ v:safety + (1 - L0) * (defGain(def0, def1) * (stake ? 1 : .2) + (idle ? 0 : stake + bestCard) + rv), up:k, time:TYPES[t.type].time, run:() => { upgradeTile(p, k); takeStep(p, afterAction); } });
   }
   // 公開：終わりまでの値上がりと、ボーナスの見込みの増え方から、払う株価を引く
   // 投資信託の公開：これからの配当の増え方から、払う株価を引く
@@ -2061,16 +2092,16 @@ function cpuAct(p) {
     for (let n = 1; n <= have; n++) {
       if (!canReveal(p, CENTRAL, n)) break;
       const v = n * (futureTrust() - centralPrice()) - (tac(p, 'plan') ? (mainShort(p, centralPrice() * n) - mainShort(p)) * PLAN_K : 0);
-      opts.push({ v:(1 - L0) * v, time:revealTime(n) + revExtra(p, [CENTRAL]), run:() => { revealShares(p, CENTRAL, n); afterAction(); } });
+      opts.push({ v:(1 - L0) * v, tr:n, time:revealTime(n) + revExtra(p, [CENTRAL]), run:() => { revealShares(p, CENTRAL, n); afterAction(); } });
     }
   }
   // 2社に1枚ずつ
   const ids2 = [...new Set(p.cards)].filter(id => id === CENTRAL || G.cos[id].active);
   const oneValue = id => id === CENTRAL ? futureTrust() - centralPrice()
-    : (futurePrice(G.cos[id]) - price(G.cos[id])) + (bonusShare(p, id, p.shares[id] + 1) - bonusShare(p, id, p.shares[id])) * futurePrice(G.cos[id]);
+    : (futurePrice(G.cos[id]) - price(G.cos[id])) + (bonusShare(p, id, p.shares[id] + 1) - bonusShare(p, id, p.shares[id])) * futurePrice(G.cos[id]) + bustValue(p, id, 1, futurePrice(G.cos[id]));
   for (let i = 0; i < ids2.length; i++) for (let j = i + 1; j < ids2.length; j++) {
     const a = ids2[i], b = ids2[j]; if (!canRevealPair(p, a, b)) continue;
-    opts.push({ v:(1 - L0) * (oneValue(a) + oneValue(b) + settleGain(p, a, 1) + settleGain(p, b, 1) - reserveCost(p, priceOf(a) + priceOf(b))) * (1 + G.wave / WAVES), time:(REV_TIME ? +REV_TIME : 2) + revExtra(p, [a, b]), run:() => { revealPair(p, a, b); afterAction(); } });
+    opts.push({ v:(1 - L0) * (oneValue(a) + oneValue(b) + settleGain(p, a, 1) + settleGain(p, b, 1) - reserveCost(p, priceOf(a) + priceOf(b))) * (1 + G.wave / WAVES), pr2:a + '+' + b, time:(REV_TIME ? +REV_TIME : 2) + revExtra(p, [a, b]), run:() => { revealPair(p, a, b); afterAction(); } });
   }
   for (const id of new Set(p.cards)) {
     if (id === CENTRAL) continue;
@@ -2086,7 +2117,7 @@ function cpuAct(p) {
       const planOnP = tac(p, 'plan'), isMain = planOnP && id === mainCo(p);
       const hope2 = planOnP && !isMain ? (bonusShareBase(p, id, p.shares[id] + n) - bonusShareBase(p, id, p.shares[id])) * pr * absorbW(id) : 0;
       const hold = planOnP && !isMain ? (mainShort(p, pr * n) - mainShort(p)) * PLAN_K : 0;
-      const v = n * (fp - pr) + (bonusShare(p, id, p.shares[id] + n) - bonusShare(p, id, p.shares[id])) * fp + settleGain(p, id, n) - reserveCost(p, pr * n) + hope + hope2 - hold + prem;
+      const v = n * (fp - pr) + (bonusShare(p, id, p.shares[id] + n) - bonusShare(p, id, p.shares[id])) * fp + bustValue(p, id, n, fp) + settleGain(p, id, n) - reserveCost(p, pr * n) + hope + hope2 - hold + prem;
       if (planOnP && PARAMS.get('dbg') === 'cash' && (hope2 || hold)) TR({ k:'pv', w:G.wave, p:p.id, id, n, pr, main:mainCo(p), hope2:Math.round(hope2), hold:Math.round(hold), v:Math.round(v), money:p.money });
       // 終わりが近いほど、手札の株は紙くずになりやすいので急ぐ
       // 守りきれなければ全部なくなるので、生き残る見込みを掛ける
@@ -2095,6 +2126,8 @@ function cpuAct(p) {
   }
   // 上乗せがあるとき、同じ会社の公開は、値打ちの合計がいちばん高い枚数だけを残す（1枚ずつ出して上乗せを取られないように、まとめて出す）
   if (REVX !== '0' && !REV_TIME) { const top = {}; for (const o of opts) if (o.rv !== undefined && (!top[o.rv] || o.v > top[o.rv].v)) top[o.rv] = o; opts = opts.filter(o => o.rv === undefined || top[o.rv] === o); }
+  // 場面を調べる道具（tools/sdscene.mjs）から呼ばれたときは、手を打たずに候補と値打ちを書き出すだけ
+  if (G.probe) { G.probe.push({ p:p.id, L0, opts:opts.map(o => ({ k:o.rv !== undefined ? 'rev ' + o.rv + 'x' + o.rn : o.hi !== undefined ? 'place ' + p.hand[o.hi].type + '@' + o.at : o.up ? 'up ' + G.tiles[o.up].type + '@' + o.up : o.pr2 ? 'pair ' + o.pr2 : o.tr ? 'trust x' + o.tr : '?', v:Math.round(o.v), t:o.time, s:Math.round(o.v / o.time) })).sort((a, b) => b.s - a.s) }); return; }
   // 時間あたりの値打ちがいちばん高い手を選ぶ
   let best = null;
   for (const o of opts) { const score = o.v / o.time + RNG.cpu() * 20; if (!best || score > best.score) best = { ...o, score }; }
