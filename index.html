@@ -24,7 +24,7 @@
   #wrap { width:100%; max-width:560px; padding:6px; }
   #colL, #colR { display:contents; }   /* ふだんは1列（中の要素が #wrap にそのまま並ぶ。スマホで上の帯を固定するのにも要る） */
   /* PC の広い画面：左に上の帯・盤・案内、右に時間トラック・手札・株券・会社・記録の2列（前は1列で、株価や手札を見るのに上下のスクロールが多かった） */
-  @media (min-width:960px) { #wrap { max-width:1060px; display:flex; gap:14px; align-items:flex-start; } #colL { display:block; flex:0 0 548px; min-width:0; } #colR { display:block; flex:1 1 0; min-width:0; max-width:480px; } }
+  @media (min-width:960px) { #wrap { max-width:1060px; display:flex; gap:14px; align-items:flex-start; } #colL { display:block; flex:0 0 548px; min-width:0; } #colR { display:flex; flex-direction:column; flex:1 1 0; min-width:0; max-width:480px; position:sticky; top:6px; max-height:calc(100dvh - 12px); } #colR > * { flex:none; } #colR #tabBody { flex:1 1 auto; } }
   html { overflow-x:hidden; } body { overflow-x:clip; }   /* どれかが長くなっても、ページの幅は画面の幅のまま（body を hidden にすると、上の帯の固定が効かなくなる） */
   #top { min-width:0; }
   #top #wave { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:0 1 auto; }
@@ -123,21 +123,43 @@
   #rpShowBtn { position:fixed; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); z-index:8; display:none; opacity:.7; font-size:13px; }
   body.replay #rpBar { display:block; } body.replay { padding-bottom:110px; }
   body.replay.rpHidden #rpBar { display:none; } body.replay.rpHidden #rpShowBtn { display:block; } body.replay.rpHidden { padding-bottom:0; }
-  body.replay #exportBtn, body.replay #recTextBtn, body.replay #repoSaveBtn, body.replay #repoSetBtn { display:none !important; }
   #repoMsg { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:30; max-width:92%; width:380px; background:#101a33; border:1px solid #7cf9ff; border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.5; display:none; cursor:pointer; }
   #repoMsg.err { border-color:#ff4d6d; }
   /* 説明まわり */
-  #soundBtn { margin-left:auto; }
+  #helpBtn { margin-left:auto; }
   #helpBtn { padding:4px 10px; font-size:13px; }
   #turn { background:#101a33; border:1px solid #2c3d6b; border-radius:8px; padding:6px 8px; margin:4px 0; line-height:1.5; }
   #turn .now { color:#7cf9ff; font-weight:bold; }
   #turn .sub { display:block; font-size:12px; color:var(--dim); }
   .sec { font-size:12px; color:#9fb0dd; margin:6px 0 0; font-weight:bold; }
-  /* スマホ：盤と手番の説明の下は、タブ（操作・会社・記録）で切り替え。操作のタブには、今の手順に要るものだけ出す */
-  #tabs { display:none; gap:4px; margin:4px 0 2px; }
-  #tabs .btn { flex:1; padding:5px 0; font-size:13px; }
+  /* 対局の画面（#199）：いつも出すのは、上の帯・盤・案内・時間トラック。手札・場札・株価はタブにして、開いたものを1つだけ出す（もう一度押すと閉じる） */
+  #tabs { display:flex; gap:4px; margin:6px 0 2px; }
+  #tabs .btn { flex:1; padding:6px 0; font-size:14px; }
   #tabs .btn.on { background:#24407a; border-color:#7cf9ff; }
-  @media (max-width:680px) { #tabs { display:flex; } .grp.hide { display:none; }
+  .grp.hide { display:none; }
+  /* 画面に収める：開いたタブの中身は、残りの高さに入れ、入りきらない分はその中でスクロールする（ページ全体は伸ばさない） */
+  #tabBody { min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; padding:6px 8px; margin:0 -8px; }   /* 光らせる縁が、枠で切れないように */
+  @media (max-width:959px) { body:not(.replay) #wrap { height:100dvh; display:flex; flex-direction:column; } #wrap > *, #colL > *, #colR > * { flex:none; } #wrap #tabBody { flex:1 1 0; } }
+  /* 株価のタブ：1社2行（数の行と、能力・公開した株券の行）。見出しと名前は途中で折り返さない */
+  #cos tr:first-child th, #cos tr.m td:first-child { white-space:nowrap; }
+  #cos tr.m td { border-bottom:none; padding-bottom:0; }
+  #cos tr.sub td, #cos tr.sub th { text-align:left; font-size:11px; padding-top:1px; }
+  #cos tr.sub th { font-weight:normal; color:var(--dim); }
+  #cos .hd { display:inline-block; white-space:nowrap; margin-right:8px; }
+  #tabs .btn { white-space:nowrap; }
+  #prices { display:flex; flex-wrap:wrap; gap:2px 10px; align-items:center; font-size:12px; margin:4px 0 0; }
+  #prices .pl { color:var(--dim); }
+  #prices .pc { white-space:nowrap; }
+  #prices .pc b { color:#ffe066; margin-left:3px; }
+  .frame { border:1px solid #2b3a66; border-radius:8px; padding:4px 8px 8px; margin:0 0 8px; }
+  .frame > .fhead { font-size:13px; font-weight:700; color:#cfd8ff; margin:0 0 4px; }
+  #pwList .pwi { padding:5px 0; border-bottom:1px solid #22305a; font-size:12px; }
+  #pwList .pwi .pw { color:#ffe9a8; }
+  #pwList .pwi div { color:var(--dim); margin-top:2px; word-break:auto-phrase; }
+  /* 札の説明は、言葉の途中で折り返さない（対応するブラウザで） */
+  .sgrid .btn .pw, .tile .eff { word-break:auto-phrase; }
+  #mbox .mset { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+  @media (max-width:680px) {
     /* 手札は3枚ずつ2段で、6枚とも見えるように。置く・強化は盤の上のメニューで行うので、下の「置く」は出さない */
     #hand { gap:4px; }
     #hand .tile { flex:0 0 calc((100% - 8px) / 3); min-width:0; padding:3px 4px; }
@@ -166,7 +188,6 @@
     <span class="brk"></span>
     <button class="btn" id="pauseBtn" style="padding:4px 8px;font-size:13px;display:none" data-tip="一時停止"><svg width="11" height="12" viewBox="0 0 11 12" style="vertical-align:-1px" aria-label="一時停止"><rect x="1" y="1" width="3" height="10" rx="1" fill="currentColor"/><rect x="7" y="1" width="3" height="10" rx="1" fill="currentColor"/></svg></button>
     <button class="btn" id="ffBtn" style="padding:4px 8px;font-size:13px;display:none" data-tip="早回し。押すたびに1倍、2倍、3倍と切り替わります。持ち時間は早回ししても同じ速さで減ります"><svg width="11" height="12" viewBox="0 0 11 12" style="vertical-align:-1px" aria-label="早回し"><path d="M2 1.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L2.9.7a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg></button>
-    <button class="btn" id="soundBtn" style="padding:4px 8px;font-size:13px" data-tip="効果音のオンとオフ"></button>
     <button class="btn" id="helpBtn" data-tip="遊び方" aria-label="遊び方">？<span class="hl"> 遊び方</span></button>
     <button class="btn" id="menuBtn" style="padding:4px 10px;font-size:13px" aria-label="メニュー" data-tip="メニュー">≡<span class="hl"> メニュー</span></button>
   </div>
@@ -174,13 +195,15 @@
   <div id="turn"></div>
   <div id="info" class="note" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:2px 2px 4px"></div>
   </div><div id="colR">
-  <div id="tabs"><button class="btn on" data-tab="op">操作</button><button class="btn" data-tab="cos">会社</button><button class="btn" data-tab="log">記録</button></div>
   <div class="grp" id="gTrack">
   <div class="sec">時間トラック<span class="q" data-tip="丸は、プレイヤー1人ひとりのコマだと考えてください。コマがいちばん左にある人が、次に行動します。行動すると、使った時間の分だけコマが右へ進みます。コマがピンクの線に着くか、線を越えた人は、次のWAVEが終わるまで行動できません">？</span></div>
   <div id="track"></div>
   </div>
+  <div class="grp" id="gPrice"><div id="prices"></div></div>
+  <div id="tabs" role="tablist"><button class="btn" data-tab="hand" role="tab">手札</button><button class="btn" data-tab="cos" role="tab">会社一覧</button><button class="btn" data-tab="pw" role="tab">会社の能力一覧</button></div>
+  <div id="tabBody">
   <div class="grp" id="gHand">
-  <div class="sec">タイルの手札<span class="q" data-tip="タイルには、置けるエリア（盤のうすい文字 A〜F）とタワーの種類が書いてあります。選ぶと、置けるマスが盤の上で光ります。置くのにお金はかからず、時間だけ使います">？</span></div>
+  <div class="frame" id="fHand"><div class="fhead">手札</div>
   <div id="hand"></div>
   <div id="acts">
     <button class="btn" id="place" disabled>このタイルを置く</button>
@@ -189,16 +212,17 @@
     <button class="btn" id="redrawBtn" style="display:none"></button>
     <button class="btn" id="removeBtn" style="display:none">取り除く（時間2）</button>
   </div>
+  <div id="myCards"></div>
   </div>
-  <div class="grp" id="gStock">
-  <div class="sec">株券<span class="q" data-tip="タワーを建てるか強化したあと、場に並んだ5枚の株券か、山札から、株券を1枚得ます。得た株券は手札に入ります。株主になるには、お金を払って株券を公開します">？</span></div>
+  <div class="frame" id="fMarket"><div class="fhead">場札</div>
   <div id="market" style="padding:4px 0"></div>
   </div>
+  </div>
   <div class="grp" id="gCos">
-  <div class="sec">会社<span class="q" data-tip="タイルが2枚以上つながると会社になります。その会社のタワーがウイルスを倒すと、株価が上がります。会社どうしがつながると合併して、吸収された会社の株主にボーナスが出ます">？</span></div>
   <table id="cos"></table>
   </div>
-  <div class="grp" id="gLog"><button class="btn" id="exportBtn" style="margin:4px 0">記録をファイルに書き出す</button> <button class="btn" id="recTextBtn" style="margin:4px 0">記録を文字で表示</button> <button class="btn" id="repoSaveBtn" style="margin:4px 0">リポジトリに保存</button> <button class="btn" id="repoSetBtn" style="margin:4px 0">保存先の設定</button><div id="log"></div></div>
+  <div class="grp" id="gPw"><div id="pwList"></div></div>
+  </div>
 <div id="repoMsg" role="status"></div>
 <script src="keygate.js"></script>
 </div></div>
@@ -1331,7 +1355,7 @@ function takeStep(p, done0) {
   if (!G.market.length && !G.deck.length && !(G.discards || []).length && G.centralLeft <= 0) return done();
   if (p.cpu) { cpuTake(p); cpuExchange(p); return done(); }
   G.taking = { p, done }; renderAll();
-  if (p === me()) document.getElementById('market').scrollIntoView({ block:'nearest', behavior:'smooth' });
+  if (p === me()) document.getElementById('fMarket').scrollIntoView({ block:'nearest', behavior:'smooth' });
 }
 // 山札から引いた株を見せる窓。株の手札と同じ見た目の札で出す（ユーザー：窓だけ文字の表し方が違った）
 function showDrawn(co, done) { modal(`<h3>山札から引いた株券</h3><div class="sgrid"><button class="btn" style="border-color:${co.color};pointer-events:none">${co.name} ×1<br><span class="note">${co.active ? priceOf(co.id) : 'まだない'}</span>${powerLine(co.id)}</button></div><p class="note">株券の手札に入りました</p>`, [['OK', done]]); }
@@ -1503,7 +1527,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.114'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.115'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2825,11 +2849,13 @@ function fxTick(dt) {
 // ===== 描画 =====
 const cv = document.getElementById('cv'), cx2 = cv.getContext('2d');
 function resize() {
-  const w = Math.min(document.getElementById('wrap').clientWidth - 12, 548);
+  let w = Math.min(document.getElementById('wrap').clientWidth - 12, 548);
+  // 1列の画面（スマホなど）：盤の下に、案内・時間トラック・タブと、開いたタブの中身が入る高さを残す。足りなければ盤を小さくする（#199）
+  if (innerWidth < 960 && !document.body.classList.contains('replay')) w = Math.max(240, Math.min(w, (innerHeight - 404) * Math.sqrt(3) * (COLS + .5) / (1.5 * ROWS + .5)));
   S = w / (Math.sqrt(3) * (COLS + .5));
   const h = S * (1.5 * ROWS + .5);
   const dpr = DPR();
-  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px';
+  cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px'; cv.style.width = w + 'px'; cv.parentElement.style.width = w + 'px'; cv.parentElement.style.margin = '0 auto';
   cx2.setTransform(dpr, 0, 0, dpr, 0, 0);
   G.enemies.forEach(e => { const [x, y] = center(...e.cell.split(',').map(Number)); e.x = x; e.y = y; });
 }
@@ -3153,9 +3179,9 @@ function turnText() {
   const left = AUTO ? '' : `使える時間：あと${Math.max(0, G.limit - me().t)}`;
   if (!p) return ['全員の番が終わりました', 'WAVEが終わると、また行動できます'];
   if (p !== me()) return [`${p.name} の番`, left];
-  if (G.discarding) return [`株券の手札は${CARD_MAX}枚までです。あと${me().cards.length - CARD_MAX}枚捨ててください`, '下の「株券」から、捨てる株券を選んでください'];
+  if (G.discarding) return [`株券の手札は${CARD_MAX}枚までです。あと${me().cards.length - CARD_MAX}枚捨ててください`, '「手札」の枠から、捨てる株券を選んでください'];
   if (G.swapping) return ['手札のタイルを1枚入れ替えられます', '入れ替えたいタイルを押してください。入れ替えないなら「入れ替えない」を押してください'];
-  if (G.taking) return ['株券を1枚得ます', '下の「株券」で、場に並んだ5枚か山札から、1枚選んでください。お金はかかりません'];
+  if (G.taking) return ['株券を1枚得ます', '「場札」の枠で、場に並んだ株券から1枚選ぶか、山札を選んでください。お金はかかりません'];
   if (G.exchanging) return ['手札の株券を、投資信託に替えられます', '手札の株券1枚と引き換えに、投資信託を1口もらえます。お金はかかりません。替えないなら「替えない」を押してください'];
   if (G.waitPlace && G.waitPlace.p === me()) return [`ウイルスが通り過ぎたら、${label(...G.waitPlace.at)} に${TYPES[G.waitPlace.t.type].name}が建ちます`, `あと${Math.max(0, Math.ceil(G.waitPlace.until - (G.clock || 0)))}秒たっても建てられなければ、取りやめます。今すぐやめるなら、盤の「やめる」を押してください`];
   const sel = G.selected !== null ? me().hand[G.selected] : null, up = G.upSel ? G.tiles[G.upSel] : null;
@@ -3175,8 +3201,6 @@ function turnText() {
   return ['あなたの番です。どれか1つ選んでください', can.join(' ／ ') + (waveActive() && me().cards.length ? '。ウイルスが来ている間は公開できません' : '') + `。${left}`];
 }
 function renderTurn() {
-  // 参加した端末は、ホストに保存する端末に選ばれて記録が届いたときだけ保存できる。保存先の設定は、選ばれるために始まる前・途中でもできる
-  document.getElementById('repoSaveBtn').style.display = isClient() && !clientSaves() ? 'none' : '';
   const [a, b, more] = turnText(), el = document.getElementById('turn');
   // more：タイルの性能の説明。PC はいつも出し、スマホは「くわしく」を押したときだけ（前に置く）
   const html = `<span class="now">${a}</span>${b || more ? `<span class="sub">${more ? `<span class="more">${more}</span>` : ''}${b || ''}${more ? '<button class="btn mbtn" data-more="1">くわしく</button>' : ''}</span>` : ''}`;
@@ -3195,9 +3219,10 @@ function renderGuide() {
   document.querySelectorAll('.glow').forEach(el => el.classList.remove('glow'));
   if (guideOff || G.over || G.actor !== me() || G.busy && !G.taking && !G.exchanging && !G.swapping && !G.discarding) return;
   let id = null;
-  if (G.discarding) id = 'market';
+  if (G.discarding) id = 'myCards';
   else if (G.swapping) id = 'hand';
-  else if (G.taking || G.exchanging) id = 'market';
+  else if (G.taking) id = 'market';
+  else if (G.exchanging) id = 'myCards';
   else if (G.upSel) id = canUpgrade(G.tiles[G.upSel]) ? 'place' : 'hand';
   else if (G.selected !== null) id = canPlace(me().hand[G.selected]).ok ? 'place' : 'hand';
   else if (me().hand.some(t => canPlace(t).ok)) id = 'hand';
@@ -3300,50 +3325,53 @@ function renderMenu() {
   el.style.left = Math.max(2, Math.min(W - w - 2, px - w / 2)) + 'px';
   el.style.top = Math.max(2, py - S * 1.2 - hh > 2 ? py - S * 1.2 - hh : Math.min(H - hh - 2, py + S * 1.2)) + 'px';
 }
+// 株価：タブの外に、いつも出す（盤にある会社と投資信託）。会社一覧のタブ：タイル・倒した・残り・公開した株券。
+// 会社の能力一覧のタブ：全社の能力の名前と説明を並べる（ルールの情報なので、対局の情報と分ける。#199 のオーナー訂正）
 function renderCos() {
   const el = document.getElementById('cos');
-  const mine = G.actor === me() && !G.over && !G.busy && !AUTO;
   const th = (t, tip) => `<th data-tip="${tip}">${t}</th>`;
-  let h = '<tr>' + th('会社', '灰色の会社は、いま盤にありません') + th('★', '株価は、倒したウイルスの数で決まる額に、★2個の会社は100、★3個の会社は200を足した額になります')
-    + th('タイル', 'その会社のタイルの数。11枚以上になると、合併で吸収されません') + th('倒した', 'その会社のタワーが倒したウイルスの数。多いほど株価が上がります。ウイルスを遅くした会社や、ハニーポットでおびき寄せた会社が、倒した会社と別のときは、それらの会社で等分して数えます')
-    + th('株価', '株券を1枚公開するときに払う額。筆頭と次点がもらうお金と、株券を売るときの額も、この株価で決まります') + th('残り', '場と山札に残っている、その会社の株券の枚数')
-    + th('公開した株券', 'プレイヤーごとの、公開している枚数。◎が筆頭、○が次点です') + '</tr>';
-  const rowOf = co => co.active || G.players.some(p => p.shares[co.id]);
-  G.cos.filter(rowOf).forEach(co => {
-    h += `<tr style="opacity:${co.active ? 1 : .4}"><td><span class="sw" style="background:${co.color}"></span>${co.name}${POWERS ? ` <small data-tip="${POWER[co.id].name}：${POWER[co.id].desc}">${POWER[co.id].name}</small>` : ''}</td><td>${'★'.repeat(co.tier + 1)}</td>` +
-      `<td>${co.active ? coSize(co.id) : '-'}</td><td>${co.active ? Math.round(co.kills * 10) / 10 : '-'}</td><td>${price(co)}</td><td>${availOf(co.id)}</td>` +
-      `<td style="text-align:left">${(() => {
+  const hold = co => {
         const hs = G.players.filter(p => p.shares[co.id]).sort((a, b) => b.shares[co.id] - a.shares[co.id]);
         const top = hs.length ? hs[0].shares[co.id] : 0, second = hs.filter(p => p.shares[co.id] === top).length > 1 ? -1 : hs.map(p => p.shares[co.id]).find(c => c < top);
-        return hs.map(p => { const c = p.shares[co.id]; return `<span style="color:${p.color}">${c === top ? '◎' : c === second ? '○' : ''}${p.name.replace('CPU', 'C')}×${c}</span>`; }).join(' ');
-      })()}</td></tr>`;
+        return hs.map(p => { const c = p.shares[co.id]; return `<span class="hd" style="color:${p.color}">${c === top ? '◎' : c === second ? '○' : ''}${p.name.replace('CPU', 'C')}×${c}</span>`; }).join('');
+  };
+  let h = '<tr>' + th('会社', '灰色の会社は、いま盤にありません') + th('タイル', 'その会社のタイルの数。11枚以上になると、合併で吸収されません') + th('倒した', 'その会社のタワーが倒したウイルスの数。多いほど株価が上がります。ウイルスを遅くした会社や、ハニーポットでおびき寄せた会社が、倒した会社と別のときは、それらの会社で等分して数えます')
+    + th('残り', '場と山札に残っている、その会社の株券の枚数') + '</tr>'
+    + `<tr class="sub"><th colspan="4" data-tip="プレイヤーごとの、公開している枚数。◎が筆頭、○が次点です">公開した株券</th></tr>`;
+  const rowOf = co => co.active || G.players.some(p => p.shares[co.id]);
+  G.cos.filter(rowOf).forEach(co => {
+    const op = `style="opacity:${co.active ? 1 : .4}"`;
+    h += `<tr class="m" ${op}><td><span class="sw" style="background:${co.color}"></span>${co.name} ${'★'.repeat(co.tier + 1)}</td>` +
+      `<td>${co.active ? coSize(co.id) : '-'}</td><td>${co.active ? Math.round(co.kills * 10) / 10 : '-'}</td><td>${availOf(co.id)}</td></tr>` +
+      `<tr class="sub" ${op}><td colspan="4">${hold(co)}</td></tr>`;
   });
-  const cp = G.players.filter(p => p.shares[CENTRAL]).map(p => `<span style="color:${p.color}">${p.name.replace('CPU', 'C')}×${p.shares[CENTRAL]}</span>`).join(' ');
-  h += `<tr><td data-tip="1口の価値は、盤にある会社の株価の加重平均です（公開されている株券の枚数が多い会社ほど、大きく数えます）。筆頭も次点もなく、ゲームが終わったときに、そのときの価値と同じ額をもらえます"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託</td><td>-</td><td>-</td><td>-</td><td>${centralPrice()}</td><td>${G.centralLeft}</td><td style="text-align:left">${cp}</td></tr>`;
+  const cp = G.players.filter(p => p.shares[CENTRAL]).map(p => `<span class="hd" style="color:${p.color}">${p.name.replace('CPU', 'C')}×${p.shares[CENTRAL]}</span>`).join('');
+  h += `<tr class="m"><td data-tip="筆頭も次点もなく、ゲームが終わったときに、そのときの価値と同じ額をもらえます"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託</td><td>-</td><td>-</td><td>${G.centralLeft}</td></tr><tr class="sub"><td colspan="4">${cp}</td></tr>`;
   const notYet = G.cos.filter(co => !rowOf(co));
-  if (!AUTO) { const cnt = {}; me().cards.forEach(id => cnt[id] = (cnt[id] || 0) + 1);
-    h += `<tr><td colspan="7" style="text-align:left">あなたの株券の手札：${Object.keys(cnt).length ? Object.entries(cnt).map(([id, n]) => { const co = id == CENTRAL ? CENTRAL_CO : G.cos[id]; return `<span style="color:${co.color}">${co.name}×${n}</span>`; }).join(' ') : 'なし'}</td></tr>`; }
-  if (notYet.length) h += `<tr><td colspan="7" class="note" style="text-align:left">まだない会社：` + notYet.map(co => `<span data-tip="${co.name}：${'★'.repeat(co.tier + 1)}、株価${price(co)}、残り株${availOf(co.id)}${POWERS ? '、' + POWER[co.id].name + '：' + POWER[co.id].desc : ''}"><span class="sw" style="background:${co.color}"></span>${co.name}${'★'.repeat(co.tier + 1)}</span>`).join('　') + '</td></tr>';
-  if (POWERS) h += `<tr><td colspan="7" style="text-align:left;padding-top:8px"><b>会社の能力</b>（その会社のタワー全部に効きます）` + G.cos.map(co => `<div style="margin:3px 0"><span class="sw" style="background:${co.color}"></span>${co.name}：<span style="color:#ffe9a8">${POWER[co.id].name}</span><span class="note">　${POWER[co.id].desc}</span></div>`).join('') + '</td></tr>';
+  if (notYet.length) h += `<tr><td colspan="4" class="note" style="text-align:left">まだない会社：` + notYet.map(co => `<span data-tip="${co.name}：${'★'.repeat(co.tier + 1)}、株価${price(co)}、残り株${availOf(co.id)}"><span class="sw" style="background:${co.color}"></span>${co.name}${'★'.repeat(co.tier + 1)}</span>`).join('　') + '</td></tr>';
   el.innerHTML = h;
-
+  document.getElementById('prices').innerHTML = '<span class="pl" data-tip="株券を1枚公開するときに払う額。筆頭と次点がもらうお金と、株券を売るときの額も、この株価で決まります。株価は、倒したウイルスの数で決まる額に、★2個の会社は100、★3個の会社は200を足した額になります">株価</span>'
+    + G.cos.filter(co => co.active).map(co => `<span class="pc"><span class="sw" style="background:${co.color}"></span>${co.name}<b>${price(co)}</b></span>`).join('')
+    + `<span class="pc" data-tip="投資信託の1口の価値は、盤にある会社の株価の加重平均です（公開されている株券の枚数が多い会社ほど、大きく数えます）"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託<b>${centralPrice()}</b></span>`;
+  document.getElementById('pwList').innerHTML = POWERS ? '<div class="note">会社の能力は、同じ会社のタワーすべてに効きます。</div>'
+    + G.cos.map(co => `<div class="pwi"><span class="sw" style="background:${co.color}"></span><b>${co.name}</b> ${'★'.repeat(co.tier + 1)}　<span class="pw">${POWER[co.id].name}</span><div>${POWER[co.id].desc}</div></div>`).join('') : '';
 }
 // 能力ありのとき、株の札に会社の能力を出す（名前は札に、中身は長押しの吹き出しに）
 const powerLine = id => POWERS && id !== CENTRAL ? `<br><span class="pw">${POWER[id].name}</span>` : '';
 const powerTip = id => POWERS && id !== CENTRAL ? `。能力：${POWER[id].desc}` : '';
 function renderMarket() {
-  const el = document.getElementById('market'); if (AUTO) { el.innerHTML = ''; return; }
+  const el = document.getElementById('market'), el2 = document.getElementById('myCards'); el2.innerHTML = ''; if (AUTO) { el.innerHTML = ''; return; }
   const tk = G.taking && G.taking.p === me(), ex = G.exchanging && G.exchanging.p === me(), dc = G.discarding && G.discarding.p === me();
   el.innerHTML = '';
   // 見出し1行＋同じ大きさの札のマス目、の形で並べる
-  const grid = (head, items) => {
-    if (head) el.insertAdjacentHTML('beforeend', `<div class="shead">${head}</div>`);
+  const grid = (head, items, to = el) => {   // to：場札（el）か、手札の株券（el2）
+    if (head) to.insertAdjacentHTML('beforeend', `<div class="shead">${head}</div>`);
     const g = document.createElement('div'); g.className = 'sgrid';
     items.forEach(([html, color, onclick, enabled, tip]) => {
       const b = document.createElement('button'); b.className = 'btn'; b.innerHTML = html; if (color) b.style.borderColor = color;
       b.disabled = !enabled; if (tip) b.dataset.tip = tip; b.onclick = onclick; g.appendChild(b);
     });
-    el.appendChild(g); return g;
+    to.appendChild(g); return g;
   };
   // 交換・捨てる：その場面のボタンだけ
   if (ex) {
@@ -3353,13 +3381,14 @@ function renderMarket() {
         const top = G.players.filter(q => q !== me()).sort((a, b) => b.shares[id] - a.shares[id])[0];
         const pub = co.active ? `<br><span class="note">公開 あなた${me().shares[id]}、最多${top.shares[id]}</span>` : '';
         return [`${co.name} ×${n}<br><span class="note">${co.active ? '株価' + price(co) : 'まだない'}</span>${pub}${powerLine(id)}`, co.color, () => act(G.viewer || 0, { t:'exchange', id }), true]; }),
-      ['替えない', null, () => act(G.viewer || 0, { t:'exchange', id:null }), true]]);
+      ['替えない', null, () => act(G.viewer || 0, { t:'exchange', id:null }), true]], el2);
   } else if (dc) {
     grid(`株券の手札は${CARD_MAX}枚まで。捨てる株券を選ぶ（あと${me().cards.length - CARD_MAX}枚）`,
-      [...new Set(me().cards)].map(id => [`${coOf(id).name} ×${me().cards.filter(c => c === id).length}<br><span class="note">1枚捨てる</span>${powerLine(id)}`, coOf(id).color, () => act(G.viewer || 0, { t:'discard', id }), true]));
-  } else if (!MOBILE.matches || tk) {
-    // 株の場（5枚）・山札・投資信託
-    grid(tk ? '株券を1枚得る（お金はかからない）' : '場の株券', [
+      [...new Set(me().cards)].map(id => [`${coOf(id).name} ×${me().cards.filter(c => c === id).length}<br><span class="note">1枚捨てる</span>${powerLine(id)}`, coOf(id).color, () => act(G.viewer || 0, { t:'discard', id }), true]), el2);
+  }
+  {
+    // 場札（5枚）・山札・投資信託。いつも並べる（場札のタブ）
+    grid(tk ? '株券を1枚得る（お金はかからない）' : '', [
       ...G.market.map((id, mi) => { const co = G.cos[id]; return [`${co.name}<br><span class="note">${co.active ? price(co) : 'まだない'}</span>${powerLine(id)}`, co.color, () => act(G.viewer || 0, { t:'take', mi }), tk,
         (co.active ? `${co.name}の株券。いまの株価は${price(co)}です` : `${co.name}の株券。${co.name}はまだ盤にないので、設立されるまで公開できません`) + powerTip(id)]; }),
       ['山札<br><span class="note">中身は見えない</span>', null, () => act(G.viewer || 0, { t:'take', mi:-1 }), tk && G.deck.length, '山札の一番上の株券を得ます。どの会社の株券かは、得るまで分かりません'],
@@ -3368,9 +3397,6 @@ function renderMarket() {
       const r = document.createElement('button'); r.className = 'btn'; r.textContent = RESET_FREE ? '場を入れ替える（どれも公開できないときの1回だけ）' : `場の株券を並べ直す（時間${resetTime(me())}）`; r.style.marginTop = '4px';
       r.onclick = () => act(G.viewer || 0, { t:'reset' }); el.appendChild(r);
     }
-  } else if (G.actor === me() && !G.over) {
-    // スマホの自分の番：置く・強化したらもらえる株を、押せない見本として小さく1行で
-    el.insertAdjacentHTML('beforeend', `<div class="shead">置いたあとに得られる株券（どれか1枚）</div><div class="peek">${G.market.map(id => { const co = G.cos[id]; return `<span style="border-color:${co.color}">${co.name}<small>${co.active ? price(co) : 'まだない'}${POWERS ? '・' + POWER[id].name : ''}</small></span>`; }).join('')}<span>山札</span>${TRUST_PILE === '0' ? '' : G.centralLeft > 0 ? `<span style="border-color:${CENTRAL_CO.color}">投資信託</span>` : `<span style="opacity:.45">投資信託<small>売り切れ</small></span>`}</div>`);
   }
   // 株の手札：押して公開する株を選び（押すたびに1枚ずつ増える）、最後に「公開する」で決める。
   // 1社なら何枚でも、2社なら1枚ずつ。選び方に合わない押し方をしたら、その会社だけを選び直す
@@ -3380,7 +3406,7 @@ function renderMarket() {
   if (!mine) G.revSel = {};
   if (ex || dc) return;   // 交換・捨てるの場面は、上のボタンだけ
   const box = document.createElement('div'); box.style.cssText = 'width:100%;margin-top:6px';
-  box.innerHTML = `<div class="shead">株券の手札${ids.length && mine && !waveActive() ? '（公開する株券を押して選ぶ）' : ''}${ids.length ? '' : '：なし'}</div>`;
+  box.innerHTML = ids.length ? (mine && !waveActive() ? '<div class="shead">公開する株券を押して選ぶ</div>' : '') : '<div class="shead">手札に株券はありません</div>';   // 手札の中の株券（見出しは分けない。#199）
   const chips = document.createElement('div'); chips.className = 'sgrid'; box.appendChild(chips);
   ids.forEach(id => {
     const co = coOf(id), n = me().cards.filter(c => c === id).length, k = G.revSel[id] || 0;
@@ -3409,36 +3435,25 @@ function renderMarket() {
     row.appendChild(go); row.appendChild(no); box.appendChild(row);
   }
   if (waveActive() && ids.length) box.insertAdjacentHTML('beforeend', '<span class="note">ウイルスが来ている間は公開できません</span>');
-  el.appendChild(box);
+  el2.appendChild(box);
 }
-document.getElementById('exportBtn').onclick = exportRecord;
-document.getElementById('recTextBtn').onclick = () => showRecordText();
-document.getElementById('repoSaveBtn').onclick = () => saveRecordToRepo();
-document.getElementById('repoSetBtn').onclick = () => showRepoSettings();
-function renderLog() { document.getElementById('log').innerHTML = G.log.map(t => `<div>${esc(t)}</div>`).join(''); } // ホストから届く記録もあるので、文字として出す
+function renderLog() { const el = document.getElementById('log'); if (el) el.innerHTML = G.log.map(t => `<div>${esc(t)}</div>`).join(''); } // ホストから届く記録もあるので、文字として出す
 function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); renderTop(); renderTurn(); renderHand(); renderMarket(); renderCos(); renderLayout(); renderTrack(); renderMenu(); }   // トラックは、タブが決まって見えるようになってから並べる
-// スマホの表示：タブと、今の手順に要るまとまりだけを出す（PC はいつも全部）
+// タブ（手札・会社一覧・会社の能力一覧）：開いたものを1つだけ出す。開いているタブをもう一度押すと閉じる（#199）
+// 自分の番が来たとき・株券を得るとき（場札の枠は手札のタブの中）・株券を替える・捨てるときは、手札を自然に開く。それ以外は自由に開け閉めできる
 const MOBILE = window.matchMedia('(max-width:680px)');
-let tab = 'op', lastActor = null;
+let tab = 'hand', lastActor = null, lastPick = {};
 function renderLayout() {
-  if (G.actor === me() && lastActor !== me()) tab = 'op';   // 自分の番が来たら操作のタブに戻す
-  lastActor = G.actor;
-  document.querySelectorAll('#tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  const show = {};
-  if (tab === 'cos') show.gCos = 1;
-  else if (tab === 'log') show.gLog = 1;
-  else {
-    show.gTrack = 1;
-    const pick = (G.taking || G.exchanging || G.discarding) && (G.taking || G.exchanging || G.discarding).p === me();
-    if (pick) show.gStock = 1;                         // 株を取る・交換する・捨てる：株だけ
-    else {
-      show.gHand = 1;                                   // タイルの手札はいつも（ほかの人の番でも次の手を考えられるように）
-      if (G.actor === me()) show.gStock = 1;   // 自分の番：もらえる株の見本と、株の手札（公開できるように）
-    }
-  }
-  ['gTrack', 'gHand', 'gStock', 'gCos', 'gLog'].forEach(id => document.getElementById(id).classList.toggle('hide', MOBILE.matches && !show[id]));
+  const pickStock = !!(G.taking && G.taking.p === me()), pickHand = !!((G.exchanging && G.exchanging.p === me()) || (G.discarding && G.discarding.p === me()));
+  if (G.actor === me() && lastActor !== me()) tab = 'hand';
+  if (pickStock && !lastPick.s) tab = 'hand';
+  if (pickHand && !lastPick.h) tab = 'hand';
+  lastActor = G.actor; lastPick = { s:pickStock, h:pickHand };
+  if (tab === 'pw' && !POWERS) tab = null;
+  document.querySelectorAll('#tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); b.style.display = b.dataset.tab === 'pw' && !POWERS ? 'none' : ''; });
+  [['gHand', 'hand'], ['gCos', 'cos'], ['gPw', 'pw']].forEach(([id, t]) => document.getElementById(id).classList.toggle('hide', tab !== t));
 }
-document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderLayout(); if (tab === 'log') renderLog(); if (tab === 'op') renderTrack(); });
+document.querySelectorAll('#tabs [data-tab]').forEach(b => b.onclick = () => { tab = tab === b.dataset.tab ? null : b.dataset.tab; renderLayout(); });
 MOBILE.addEventListener && MOBILE.addEventListener('change', renderLayout);
 
 document.getElementById('removeBtn').onclick = () => { if (!G.upSel) return; const k = G.upSel; G.upSel = null; act(G.viewer || 0, { t:'remove', k }); };
@@ -3629,10 +3644,10 @@ const HOWTO = [
       + htTable(['遊ぶ人数', '2人', '3人', '4人', '5人', '6人'], [['1人が次のWAVEまでに<br>使える時間', ...[2, 3, 4, 5, 6].map(k => PARAMS.get('tt') ? Math.round(+PARAMS.get('tt') / k) : Math.max(5, Math.round(24 / k)))]])
       + `<p>1回目のWAVEの前だけは、使える時間が表の2倍あります。</p>`
       + `<p>ほかのプレイヤーは、人のこともあれば、コンピューターのこともあります。1人で遊ぶときは、ほかのプレイヤーは全員コンピューターです。コンピューターのプレイヤーは、画面では「CPU1」や「C1」のように出ます。</p>`]; },
-  // スマホの画面の並び（上から）：WAVE とボタン・ライフと所持金／縦に大きい盤／案内と次のWAVE／タブ／タブの中身。実際の画面を撮って合わせた（#165）
+  // スマホの画面の並び（上から）：WAVE とボタン・ライフと所持金／縦に大きい盤／案内と次のWAVE／時間トラック／株価／タブ（手札・会社一覧・会社の能力一覧）／タブの中身（#165・#199）
   () => { const x0 = 28, x1 = 252, num = (y, t) => htText(13, y, t, '#ffe066', 14);
     const rr = (x, y, w, h, fill = '#141d38', stroke = '#2b3a66', r = 5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
-    const icons = ['<rect x="-3.5" y="-4" width="2.5" height="8" rx="1" fill="#cfd8ff"/><rect x="1" y="-4" width="2.5" height="8" rx="1" fill="#cfd8ff"/>', '<path d="M-2.5 -4.5v9l7-4.5z" fill="#cfd8ff"/>', '♪', '？', '≡'];
+    const icons = ['<rect x="-3.5" y="-4" width="2.5" height="8" rx="1" fill="#cfd8ff"/><rect x="1" y="-4" width="2.5" height="8" rx="1" fill="#cfd8ff"/>', '<path d="M-2.5 -4.5v9l7-4.5z" fill="#cfd8ff"/>', '？', '≡'];
     const btns = icons.map((ic, i) => { const cx = 160 + i * 20, cy = 17; return rr(cx - 8.5, cy - 8, 17, 16, '#141d38', '#4d6bb3', 4) + (ic.startsWith('<') ? `<g transform="translate(${cx},${cy})">${ic}</g>` : htText(cx, cy + 4, ic, '#cfd8ff', 10)); }).join('');
     const top = htText(x0, 21, `WAVE 3/${WAVES}・あなたの番`, '#7cf9ff', 10, 'start') + btns + htText(x0, 41, `♥ ${LIVES}`, '#ff6b81', 10, 'start') + htText(x0 + 32, 41, `所持金 ${START_MONEY}`, '#ffe066', 10, 'start');
     let board = rr(x0, 50, x1 - x0, 170, '#0a0f22', '#2b3a66');
@@ -3644,17 +3659,20 @@ const HOWTO = [
       + `<line x1="${x0 + 18}" y1="141" x2="${x1 - 18}" y2="141" stroke="#7cf9ff" stroke-width="2" stroke-dasharray="2 5"/>` + htText(x0 + 11, 145, '入', '#ff4dff', 11) + htText(x1 - 11, 145, '出', '#fff', 11);
     const guide = rr(x0, 228, x1 - x0, 30, '#141d38', '#4d6bb3') + htText(x0 + 8, 241, 'あなたの番', '#7cf9ff', 10, 'start') + htText(x0 + 8, 253, '使える時間：あと8', '#8a94b4', 8, 'start')
       + htText(x0, 272, '次のWAVE 3：普通6 速い2', '#cfd8ff', 8, 'start');
-    const tabs = ['操作', '会社', '記録'].map((t, i) => rr(x0 + i * 76, 280, 70, 18, i ? '#0f1730' : '#1b2a55', i ? '#2b3a66' : '#7cf9ff', 4) + htText(x0 + 35 + i * 76, 293, t, i ? '#8a94b4' : '#fff', 9)).join('');
-    const chips = [['C1', '#7cf9ff', 32, 18], ['あなた', '#ffffff', 52, 30], ['C2', '#ff9a3c', 84, 18]].map(([t, col, x, w]) => rr(x, 315, w, 14, col, col, 7) + htText(x + w / 2, 325, t, '#0a0f22', 7)).join('');
-    const five = htText(x0, 310, '時間トラック', '#cfd8ff', 8, 'start') + rr(x0, 313, x1 - x0, 18, '#0f1730', '#22305a', 4) + chips + `<line x1="214" y1="311" x2="214" y2="333" stroke="#ff4dff" stroke-width="2"/>`
-      + htText(x0, 346, 'タイルの手札', '#cfd8ff', 8, 'start') + [0, 1].map(r => [0, 1, 2].map(c => rr(x0 + c * 76, 350 + r * 26, 70, 22, '#141d38', '#4d6bb3', 4)).join('')).join('');
-    return ['画面の見かた', htSvg(260, 404, top + board + guide + tabs + five + num(31, '①') + num(141, '②') + num(250, '③') + num(294, '④') + num(362, '⑤'))
+    const tw = [['手札', 44], ['会社一覧', 66], ...(POWERS ? [['会社の能力一覧', 96]] : [])]; let tx = x0;
+    const tabs = tw.map(([t, w], i) => { const r = rr(tx, 338, w, 18, i ? '#0f1730' : '#1b2a55', i ? '#2b3a66' : '#7cf9ff', 4) + htText(tx + w / 2, 351, t, i ? '#8a94b4' : '#fff', 9); tx += w + 6; return r; }).join('');
+    const prices = htText(x0, 327, '株価', '#8a94b4', 8, 'start') + [['ネオン', COMPANIES[0].color, '120', 50], ['シナプス', COMPANIES[2].color, '260', 104], ['投資信託', CENTRAL_CO.color, '180', 166]].map(([t, col, v, x]) => `<rect x="${x0 + x - 9}" y="320" width="6" height="8" fill="${col}"/>` + htText(x0 + x, 327, t, '#cfd8ff', 8, 'start') + htText(x0 + x + (t.length * 8) + 3, 327, v, '#ffe066', 8, 'start')).join('');
+    const chips = [['C1', '#7cf9ff', 32, 18], ['あなた', '#ffffff', 52, 30], ['C2', '#ff9a3c', 84, 18]].map(([t, col, x, w]) => rr(x, 293, w, 14, col, col, 7) + htText(x + w / 2, 303, t, '#0a0f22', 7)).join('');
+    const five = htText(x0, 288, '時間トラック', '#cfd8ff', 8, 'start') + rr(x0, 291, x1 - x0, 18, '#0f1730', '#22305a', 4) + chips + `<line x1="214" y1="289" x2="214" y2="311" stroke="#ff4dff" stroke-width="2"/>`
+      + rr(x0, 362, x1 - x0, 46, '#0a0f22', '#2b3a66', 6) + htText(x0 + 6, 373, '手札', '#cfd8ff', 8, 'start') + [0, 1, 2].map(c => rr(x0 + 6 + c * 72, 378, 66, 22, '#141d38', '#4d6bb3', 4)).join('')
+      + rr(x0, 413, x1 - x0, 34, '#0a0f22', '#2b3a66', 6) + htText(x0 + 6, 424, '場札', '#cfd8ff', 8, 'start') + [0, 1, 2, 3].map(c => rr(x0 + 6 + c * 54, 428, 48, 13, '#141d38', '#4d6bb3', 4)).join('');
+    return ['画面の見かた', htSvg(260, 452, top + board + guide + prices + tabs + five + num(31, '①') + num(141, '②') + num(250, '③') + num(304, '④') + num(327, '⑤') + num(351, '⑥') + num(405, '⑦'))
     + htTable(['', '場所', '説明'], [['①', '<span style="white-space:nowrap">画面の上部</span>', '次に来るWAVEが何回目かが出ます。考える時間に制限があるルールでは、残りの秒数も出ます。ライフ（♥）と、あなたの所持金も出ます。'],
-      ['②', '盤面', 'タワーを建てる場所です。A〜Fは、エリアの名前です。'], ['③', '案内', '今だれの番かが出ます。あなたの番のときは、今できることと、使える時間も出ます。いちばん下の行には、次のWAVEで来るウイルスの数が出ます。'], ['④', 'タブ', '押すと、⑤に表示される内容が切り替わります。']])
-    + htTable(['<span style="white-space:nowrap">④のタブ</span>', '⑤に表示される内容'], [['<b>操作</b>', '時間トラックと、あなたの手札のタイルと株券が出ます。'], ['<b>会社</b>', '会社ごとの株価が出ます。プレイヤーごとの、公開している株券の枚数も出ます。'], ['<b>記録</b>', 'これまでに起きたことが出ます。']])
-    + `<p>あなたの番の行動は、［操作］で行います。あなたの番が来ると、タブが自動で［操作］に切り替わります。</p>`
-    + `<p>あなたの番には、次に操作する場所のまわりが水色に光ります。手札のタイル、場の株券、［置く］などが光ります。</p>`
-    + `<p class="note">パソコンなどの広い画面では、④のタブがなく、⑤に表示される内容が盤面の右か下にすべて並びます。</p>`]; },
+      ['②', '盤面', 'タワーを建てる場所です。A〜Fは、エリアの名前です。'], ['③', '案内', '今だれの番かが出ます。あなたの番のときは、今できることと、使える時間も出ます。いちばん下の行には、次のWAVEで来るウイルスの数が出ます。'], ['④', '時間トラック', 'プレイヤーのコマが並びます。いちばん左のコマのプレイヤーが、次に行動します。'], ['⑤', '株価', '盤面にある会社ごとの株価と、投資信託の価値が出ます。'], ['⑥', 'タブ', 'タブを押すと、中身が⑦に出ます。開いているタブをもう一度押すと、⑦が閉じます。'], ['⑦', 'タブの中身', '中身が入りきらないときは、⑦の中だけがスクロールします。']])
+    + htTable(['<span style="white-space:nowrap">⑥のタブ</span>', '⑦に出る中身'], [['<b>［手札］</b>', '上の「手札」の枠に、あなたが持っているタイルと株券が、下の「場札」の枠に、場に並んだ株券が出ます。'], ['<b>［会社一覧］</b>', '会社ごとに、タイルの数・タワーが倒したウイルスの数・場と山札に残っている株券の枚数と、プレイヤーそれぞれが公開している株券の枚数が出ます。'], ...(POWERS ? [['<b>［会社の能力一覧］</b>', '会社に能力があるルールのときだけ出るタブです。会社ごとに、能力の名前と説明が並びます。']] : [])])
+    + `<p>あなたの番が来たときと、株券を得るときは、［手札］のタブが自動で開きます。</p>`
+    + `<p>あなたの番には、手札のタイル・場札の株券・［置く］など次に操作する場所のまわりが水色に光ります。</p>`
+    + `<p class="note">パソコンなどの広い画面では、④〜⑦が盤面の右に並びます。</p>`]; },
   () => ['あなたの番にやること', `<p>あなたの番が来たら、行動を1つ選びます。行動は、次の3つと、手札を入れ替える行動です。</p>`
     + htTable(['行動', '使うもの', '行動で起きること'], [['<b>タイルを置く</b>', '時間', '置いたマスにタワーが建ちます。あなたは株券を1枚得ます。'], ['<b>タワーを強化する</b>', '時間', '強化したタワーの射程と威力が上がります。あなたは株券を1枚得ます。'], ['<b>株券を公開する</b>', 'お金と時間', '公開した株券が、あなたの持ち株になります。']])
     + `<p>公開は、お金を払って、手札の株券を全員に見えるようにすることです。公開すると、あなたはその会社の株主になります。</p>`
@@ -3736,7 +3754,7 @@ const HOWTO = [
       ['<b>場の株券を並べ直す</b>', '場に並んだ5枚の株券を山札に戻して、新しく5枚を並べます。場の5枚の中に、盤にある会社の株券が1枚もないときだけできます。']])
     + `<p>使う時間は、どれも、次のWAVEが来るまでの1回目が1、2回目が2、3回目が3です。${CELL_EXTRA ? 'タイルの2つは、合わせて回数を数えます。' : ''}場の株券の並べ直しは、タイルとは別に回数を数えます。</p>`
     + `<p class="note">2人で遊ぶときだけ、タイルを置いたあとに、手札のタイルを1枚、時間を使わずに引き直すことができます。</p>`],
-  () => ['画面のボタン', htTable(['画面の上部のボタン', 'はたらき'], [[htBtn('pauseBtn'), 'ゲームを一時停止します。'], [htBtn('ffBtn', FF_ICON), 'ゲームを早回しします。押すたびに、速さが1倍、2倍、3倍と切り替わります。'], [htBtn('soundBtn'), '効果音を鳴らすか、消すかを切り替えます。'], [htBtn('helpBtn'), '遊び方を開きます。'], [htBtn('menuBtn'), 'メニューを開きます。ゲームを最初からやり直すか、タイトルの画面に戻れます。']])
+  () => ['画面のボタン', htTable(['画面の上部のボタン', 'はたらき'], [[htBtn('pauseBtn'), 'ゲームを一時停止します。'], [htBtn('ffBtn', FF_ICON), 'ゲームを早回しします。押すたびに、速さが1倍、2倍、3倍と切り替わります。'], [htBtn('helpBtn'), '遊び方を開きます。'], [htBtn('menuBtn'), 'メニューを開きます。メニューでは、ゲームのやり直し・タイトルの画面への移動・効果音の切り替え・記録の書き出しと保存ができます。']])
     + `<p>一時停止と早回しは、1人で遊ぶときだけ使えます。</p>`
     + `<p>画面の見出しや数字の横にある「？」を、指で長押しするか、マウスのカーソルを合わせると、その項目の説明が出ます。</p>`],
 ];
@@ -3761,10 +3779,9 @@ function showHowToToc(cur, onClose) {
 }
 document.getElementById('helpBtn').onclick = () => showHowTo(0);
 document.getElementById('menuBtn').onclick = () => showMenu();
-const soundBtn = document.getElementById('soundBtn');
-const drawSoundBtn = () => { soundBtn.textContent = soundOn ? '♪' : '♪×'; soundBtn.style.opacity = soundOn ? 1 : .5; };
-soundBtn.onclick = () => { soundOn = !soundOn; try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (e) {} drawSoundBtn(); if (soundOn) sfx('coin'); };
-drawSoundBtn();
+// 効果音のオンとオフは、メニューの中で切り替える（#199）
+const soundLabel = () => `効果音：${soundOn ? 'オン' : 'オフ'}`;
+function toggleSound() { soundOn = !soundOn; try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (e) {} if (soundOn) sfx('coin'); }
 
 // 説明の吹き出し：カーソルを合わせる（パソコン）か、長押し・「？」を押す（スマホ）
 const tipEl = document.getElementById('tip');
@@ -3829,9 +3846,23 @@ function showMenu() {
     : isHost() ? '<p>タイトルの画面に戻ると、この部屋は閉じます。</p><p>今のゲームは、タイトルの「部屋を開き直す」を押すと、同じ参加者で続きから遊べます。</p>'
     : isClient() ? '<p>部屋を出て、タイトルの画面に戻ります。あなたの席は、CPU が代わりに遊びます。</p><p>タイトルの「部屋に戻る」を押すと、同じ席に戻れます。</p>'
     : '<p>タイトルの画面に戻ります。</p><p>今のゲームは、タイトルの「続きから」を押すと、最後に終わったWAVEのあとから遊べます。</p>'), 'タイトルに戻る', toTitle)];
-  modal('<h3>メニュー</h3>' + (isClient() ? '<p class="note">最初からやり直すことができるのは、部屋を作ったホストだけです。</p>' : ''),
+  // 効果音と、対局の記録（書き出す・文字で表示・リポジトリに保存・保存先の設定・これまでに起きたこと）も、ここに置く（#199）
+  const rec = G.started && !G.replay;
+  modal('<h3>メニュー</h3>' + (isClient() ? '<p class="note">最初からやり直すことができるのは、部屋を作ったホストだけです。</p>' : '')
+    + `<div class="mset"><button class="btn" id="mSound">${soundLabel()}</button></div>`
+    + (rec ? '<div class="sec">記録</div><div class="mset"><button class="btn" id="mExport">記録をファイルに書き出す</button><button class="btn" id="mText">記録を文字で表示</button><button class="btn" id="mRepoSave">リポジトリに保存</button><button class="btn" id="mRepoSet">保存先の設定</button></div><div id="log"></div>' : ''),
     [...(isClient() || !G.started || G.replay ? [] : [restart]), title, ['閉じる', back]]);
   document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });
+  const sb = document.getElementById('mSound'); sb.onclick = () => { toggleSound(); sb.textContent = soundLabel(); };
+  if (rec) {
+    document.getElementById('mExport').onclick = exportRecord;
+    document.getElementById('mText').onclick = () => showRecordText();
+    document.getElementById('mRepoSave').onclick = () => { hideModal(); saveRecordToRepo(); };
+    // 参加した端末は、ホストに保存する端末に選ばれて記録が届いたときだけ保存できる。保存先の設定は、選ばれるために始まる前・途中でもできる
+    if (isClient() && !clientSaves()) document.getElementById('mRepoSave').style.display = 'none';
+    document.getElementById('mRepoSet').onclick = () => showRepoSettings(showMenu);
+    renderLog();
+  }
 }
 
 
