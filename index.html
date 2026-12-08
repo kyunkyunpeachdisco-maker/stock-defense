@@ -96,6 +96,7 @@
   td .sw { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
   #log { font-size:12px; color:var(--dim); max-height:110px; overflow:auto; padding:4px 2px; border-top:1px solid var(--line); margin-top:6px; }
   body.pre #turn, body.pre #info, body.pre #tabs, body.pre .grp { visibility:hidden; }   /* 始める前の画面：後ろの操作の部分が押せそうに見えないよう隠す */
+  body.ttl #top { position:relative; z-index:10; }   /* タイトルの間は、右上の ？ と ≡ を押せる（#202） */
   #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:9; }
   #modal .box { background:var(--panel); border:1px solid #2c3d6b; border-radius:12px; padding:16px; max-width:92%; width:380px; }
   #modal h3 { margin:0 0 8px; font-size:17px; }
@@ -1527,7 +1528,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.115'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.116'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -3529,6 +3530,7 @@ function act(pid, a) {
 
 // ===== 選択の画面 =====
 function modal(html, buttons) {
+  document.body.classList.remove('ttl');
   const box = document.getElementById('mbox'); box.innerHTML = html + '<div class="row"></div>';
   const row = box.querySelector('.row');
   buttons.forEach(([t, f, color]) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; if (color) b.style.borderColor = color; b.onclick = () => { document.getElementById('modal').style.display = 'none'; f(); }; row.appendChild(b); });
@@ -3556,7 +3558,7 @@ function renderChoice() {
   if (c.kind === 'survivor') chooseSurvivor(c.data.ids, send);
   if (c.kind === 'dispose') chooseDisposal(me(), G.cos[c.data.co], G.cos[c.data.sv], Number(c.data.pr) || 0, Number(c.data.n) || 0, Number(c.data.maxPairs) || 0, send); // 数は数にしてから出す
 }
-function hideModal() { document.getElementById('modal').style.display = 'none'; }
+function hideModal() { document.getElementById('modal').style.display = 'none'; document.body.classList.remove('ttl'); }
 function chooseCompany(free, cb) { modal('<h3>会社を設立する</h3><div class="note">どの会社にしますか。★が多いほど株価が高くなります。</div>', [...free.map(c => [`${c.name} ${'★'.repeat(c.tier + 1)}${POWERS ? '（' + POWER[c.id].name + '）' : ''}　${myShares(c.id)}`, () => cb(c.id), c.color]), ['盤と会社を見る', peekChoice]]); }
 function chooseSurvivor(ids, cb) { modal('<h3>合併</h3><div class="note">2つの会社のタイルの枚数が同じです。どちらの会社を残しますか。</div>', [...ids.map(id => [`${G.cos[id].name}　${myShares(id)}`, () => cb(id), G.cos[id].color]), ['盤と会社を見る', peekChoice]]); }
 function chooseDisposal(p, co, sv, pr, n, maxPairs, cb) {
@@ -3777,7 +3779,7 @@ function showHowToToc(cur, onClose) {
   document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; b.style.textAlign = 'left'; });
   document.getElementById('htClose').onclick = () => { document.getElementById('modal').style.display = 'none'; (onClose || (() => {}))(); };
 }
-document.getElementById('helpBtn').onclick = () => showHowTo(0);
+document.getElementById('helpBtn').onclick = () => showHowTo(0, G.started ? undefined : () => showStart());
 document.getElementById('menuBtn').onclick = () => showMenu();
 // 効果音のオンとオフは、メニューの中で切り替える（#199）
 const soundLabel = () => `効果音：${soundOn ? 'オン' : 'オフ'}`;
@@ -3848,6 +3850,16 @@ function showMenu() {
     : '<p>タイトルの画面に戻ります。</p><p>今のゲームは、タイトルの「続きから」を押すと、最後に終わったWAVEのあとから遊べます。</p>'), 'タイトルに戻る', toTitle)];
   // 効果音と、対局の記録（書き出す・文字で表示・リポジトリに保存・保存先の設定・これまでに起きたこと）も、ここに置く（#199）
   const rec = G.started && !G.replay;
+  if (!G.started) {   // タイトルの ≡（#202）：効果音と、記録（対局の記録を見る・保存先の設定）。閉じるとタイトルに戻る
+    modal('<h3>メニュー</h3>' + `<div class="mset"><button class="btn" id="mSound">${soundLabel()}</button></div>`
+      + '<div class="sec">記録</div><div class="mset"><button class="btn" id="mReplay">対局の記録を見る</button><button class="btn" id="mRepoSet">保存先の設定</button></div>',
+      [['閉じる', () => showStart()]]);
+    document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });
+    const sb = document.getElementById('mSound'); sb.onclick = () => { toggleSound(); sb.textContent = soundLabel(); };
+    document.getElementById('mReplay').onclick = () => showReplayOpen(showMenu);
+    document.getElementById('mRepoSet').onclick = () => showRepoSettings(showMenu);
+    return;
+  }
   modal('<h3>メニュー</h3>' + (isClient() ? '<p class="note">最初からやり直すことができるのは、部屋を作ったホストだけです。</p>' : '')
     + `<div class="mset"><button class="btn" id="mSound">${soundLabel()}</button></div>`
     + (rec ? '<div class="sec">記録</div><div class="mset"><button class="btn" id="mExport">記録をファイルに書き出す</button><button class="btn" id="mText">記録を文字で表示</button><button class="btn" id="mRepoSave">リポジトリに保存</button><button class="btn" id="mRepoSet">保存先の設定</button></div><div id="log"></div>' : ''),
@@ -3977,7 +3989,7 @@ function drawLobby() {
   const full = nt.joined.length + 1 >= nt.n;
   modal(`<h3>部屋 ${nt.room}</h3><div style="background:#fff;display:inline-block;padding:6px;border-radius:6px">${qr}</div>
     <p><button class="btn" data-inv="1">招待リンクを送る</button> <span class="note" id="invNote"></span></p>
-    <p class="note">招待リンクを送るか、QR コードを読んでもらってください。「部屋に入る」で番号 <b>${nt.room}</b> を入れても参加できます。${nt.n}人の部屋で、空いた席には CPU が入ります</p>
+    <p class="note">招待リンクを送るか、QR コードを読んでもらってください。ほかの人は、タイトル画面で［みんなで遊ぶ］、［部屋に入る］の順に押して部屋番号 <b>${nt.room}</b> を入れても、部屋に入れます。${nt.n}人の部屋で、空いた席には CPU が入ります</p>
     <h4>参加する人</h4><p>${[nt.hostName + '（ホスト）', ...nt.joined.map(j => j.name)].join('、')}</p>
     ${nt.pending.length ? '<h4>参加の申し込み</h4>' + nt.pending.map((j, i) => `<div style="margin:4px 0">${j.name} <button class="btn" data-ok="${i}" ${full ? 'disabled' : ''}>許可</button> <button class="btn" data-ng="${i}">断る</button></div>`).join('') : ''}`,
     [['はじめる', () => hostStart()], ['やめる', () => location.reload()]]);
@@ -4082,7 +4094,7 @@ function showJoin(room, err) {
     + `<label style="display:block;margin:10px 0;font-size:13px">あなたの名前（ほかの人に見えます）<input id="nameIn" maxlength="12" autocomplete="off" placeholder="例：たろう" value="${esc(saved)}" style="${fld}"></label>`
     + (err ? `<p class="note" style="color:#ff8a8a">${esc(err)}</p>` : '')
     + (fromLink ? '' : '<p class="note">［入る］を押すと、ホストに参加の申し込みが届きます。</p>') + '<p class="note">ホストが許可すると、あなたは部屋に入ります。ゲームは、ホストが始めます。</p>',
-    [['入る', () => go(), '#7cf9ff'], [fromLink ? 'タイトルへ' : '戻る', () => { if (fromLink) location.href = location.pathname; else showStart(); }]]);
+    [['入る', () => go(), '#7cf9ff'], [fromLink ? 'タイトルへ' : '戻る', () => { if (fromLink) location.href = location.pathname; else showStart('room'); }]]);
   const go = () => {
     const r = fromLink ? room : roomCode((document.getElementById('roomIn') || {}).value), nmIn = document.getElementById('nameIn');
     const nm = cleanName(nmIn ? nmIn.value : '') || '参加者';
@@ -4232,8 +4244,9 @@ function courseMini(i) {
   return cv0.toDataURL();
 }
 // 始める前の画面：人数とコースを選ぶ
-// 始める前の画面：タイトル → ルールを選ぶ → コースを選ぶ → 開始（ひとりで遊ぶ・部屋を作る）
-function showStart() {
+// 始める前の画面：タイトル →（部屋で遊ぶなら、作るか入るかを選ぶ）→ ルールを選ぶ → コースを選ぶ → 開始（ひとりで遊ぶ・部屋を作る）
+// at が 'room' なら、みんなで遊ぶ画面から開く（部屋に入る画面の［戻る］）
+function showStart(at) {
   let n = NPLAYERS, mode = 'solo', nlSet = PARAMS.has('limit');
   // 持ち時間の初めの選び方：ひとりで遊ぶなら制限なし、部屋を作る（通信）なら制限あり（ユーザー）。自分で選んだらそのまま
   const pickMode = m => { mode = m; if (!nlSet) NO_LIMIT = m === 'solo'; rules(); };
@@ -4247,9 +4260,18 @@ function showStart() {
       <div style="font-size:min(20px,5vw);font-weight:900;color:#fff;letter-spacing:2px;margin-top:2px;text-shadow:0 0 10px #33f0ff">ウォール街の防衛者たち</div>
       <div style="color:#7cf9ff;font-weight:bold;margin-top:6px">タワーディフェンス × 株ゲー</div></div>
       <p class="note" style="text-align:center">タワーを建てて会社を作り、ウイルスの波から街を守りつつ、自身の資産を最大化する、半協力型対戦ゲームです。<br>あのころのタワーディフェンスと、そのまたあのころの株ゲームの駆け引きが1つに！</p>`,
-      [...cont, ['ひとりで遊ぶ（CPUと）', () => pickMode('solo')], ['部屋を作る', () => pickMode('host')], ['部屋に入る', () => showJoin('')],
-       ['遊び方', () => showHowTo(0, title)], ['対局の記録を見る', () => showReplayOpen(title)], ['保存先の設定', () => showRepoSettings(title)]]); // 記録の保存先は、遊ぶ前に設定できるように（#155）。閉じるとタイトルに戻る
+      [...cont, ['ひとりで遊ぶ（CPUと）', () => pickMode('solo')], ['みんなで遊ぶ', room]]);
+    // 主なボタンは3つまで（#202）。遊び方は右上の ？、対局の記録を見る・保存先の設定（#155）は右上の ≡ のメニューから開く
     document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });   // 縦に並べる
+    document.body.classList.add('ttl');   // タイトルの間だけ、右上の ？ と ≡ を、この画面の上で押せるようにする
+  };
+  // 1b. みんなで遊ぶ：部屋を作るか、部屋に入るかを選ぶ（タイトルの入口は1つにまとめる。#202）
+  const room = () => {
+    modal('<h3>みんなで遊ぶ</h3><p>ほかの人と、それぞれのスマホやパソコンで一緒に遊びます。1人が部屋を作り、ほかの人が入ります。</p>'
+      + '<p class="note">［部屋を作る］：部屋を作った人がホストです。招待リンク、QR コード、部屋番号が表示されます。</p>'
+      + '<p class="note">［部屋に入る］：ホストから聞いた部屋番号を入れます。</p>',
+      [['部屋を作る', () => pickMode('host')], ['部屋に入る', () => showJoin('')], ['戻る', title]]);
+    document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });
   };
   // 2. ルールを選ぶ：1項目1行
   const line = (label, items, attr, cur) => `<div style="display:flex;align-items:center;gap:6px;margin:7px 0"><span style="width:5.4em;flex:none;color:#7cf9ff;font-weight:bold;font-size:13px">${label}</span><div class="pick pline" style="margin:0;gap:4px;flex-wrap:nowrap">${items.map(([k, t]) => `<button class="btn${k === cur ? ' on' : ''}" data-${attr}="${k}" style="padding:5px 7px;font-size:13px;white-space:nowrap">${t}</button>`).join('')}</div></div>`;
@@ -4261,7 +4283,7 @@ function showStart() {
       line('CPU の強さ', [['strong', 'つよい'], ['normal', 'ふつう'], ['easy', 'よわい']], 'lv', CPU_LEVEL) +
       line('会社の能力', [[1, 'あり'], [0, 'なし']], 'pw', POWERS ? 1 : 0) +
       (mode === 'host' ? '<p class="note">空いた席には CPU が入ります。</p>' : ''),
-      [['次へ（コースを選ぶ）', courses], ['戻る', title]]);
+      [['次へ（コースを選ぶ）', courses], ['戻る', mode === 'host' ? room : title]]);
     const on = (a, f) => document.querySelectorAll(`#mbox [data-${a}]`).forEach(b => b.onclick = () => { f(b.dataset[a]); rules(); });
     on('n', v => n = +v); on('df', v => DIFF = v); on('nl', v => { NO_LIMIT = v === '1'; nlSet = true; }); on('lv', v => CPU_LEVEL = v); on('pw', v => POWERS = v === '1');
   };
@@ -4275,7 +4297,7 @@ function showStart() {
         else { clearSave(); clearNetSave(); NPLAYERS = n; startGame(); } }], ['戻る', rules]]);
     document.querySelectorAll('#mbox [data-c]').forEach(b => b.onclick = () => { useCourse(+b.dataset.c); G.dist = distanceField(); courses(); });
   };
-  title();
+  if (at === 'room') room(); else title();
 }
 // ===== 対局の記録を見る（#179） =====
 // 記録（書き出したファイルか、リポジトリの記録）を読み、手（moves）を最初から1つずつ当てはめて盤を作り直し、ゲームの描き方で見せる。
