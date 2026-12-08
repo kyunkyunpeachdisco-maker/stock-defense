@@ -1493,7 +1493,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.112'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.113'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2665,6 +2665,10 @@ const SFX = {
   merge:   (ac, o, t) => { noise(ac, o, t, 1, .3, 'bandpass', 200, 5000); tone(ac, o, t, 'sawtooth', 80, 420, 1, .14); boom(ac, o, t + 1, 100, 1.4, .7); arp(ac, o, t + 1.05, 'triangle', [523, 659, 784, 1047, 1319], .07, .5, .12); },
   win:     (ac, o, t) => arp(ac, o, t, 'triangle', [523, 659, 784, 1047, 784, 1047, 1319, 1568], .12, .5, .1),
   lose:    (ac, o, t) => { arp(ac, o, t, 'sawtooth', [392, 370, 349, 330, 311], .25, .5, .07); noise(ac, o, t, 1.5, .2, 'lowpass', 1500, 60); },
+  // 対局の前のメニューの操作音（#198）：置く音・コインの音と同じ三角波で、小さく短く
+  uiPick:  (ac, o, t) => tone(ac, o, t, 'triangle', 1319, 1319, .04, .035),                                                  // 選ぶ：ピッ
+  uiOk:    (ac, o, t) => { tone(ac, o, t, 'triangle', 784, 784, .05, .05); tone(ac, o, t + .05, 'triangle', 1175, 1175, .09, .05); },   // 決める：ピコッ（上がる）
+  uiBack:  (ac, o, t) => { tone(ac, o, t, 'triangle', 988, 988, .04, .04); tone(ac, o, t + .045, 'triangle', 659, 659, .07, .04); },   // 戻る：下がる
 };
 // 撃つ音は数が多いので、種類ごとに間をあける（ゲームの中の時間で）
 const SFX_GAP = { node:.12, av:.07, fw:.25, scan:.08, burst:.1, kill:.04, lure:.15 };
@@ -2680,6 +2684,25 @@ function sfx(name, x) {
   if (!soundOn || !AC || AC.state !== 'running') return;
   SFX[name](AC, master, AC.currentTime + .01, pan);
 }
+// 対局の前のメニューの操作音（#198）。対局の外の音なので、ほかの端末には送らない（netFx を通さない）。
+// 始まる前はゲームの時計（G.clock）が進まないので、連打の間引きは画面の時計で
+const UI_GAP = { uiPick:.05, uiOk:.08, uiBack:.08 };
+const lastUi = {};
+function uiSfx(name) {
+  if (!soundOn || !SFX[name]) return;
+  const now = performance.now() / 1000;
+  if (now - (lastUi[name] ?? -9) < UI_GAP[name]) return;
+  lastUi[name] = now;
+  const play = () => { if (AC && AC.state === 'running') SFX[name](AC, master, AC.currentTime + .01, 0); };
+  if (AC && AC.state !== 'running') AC.resume().then(play, () => {}); else play();   // 最初に触れた直後は、まだ準備中のことがある
+}
+// 対局の前（タイトル・ルール・コース・遊び方など、#mbox の画面）のボタン：戻る・閉じる・やめるは「戻る」、
+// 下の並びのボタンは「決める」、ページ送りと、画面の中で選ぶボタンは「選ぶ」。対局中は鳴らさない（対局の音はそのまま）
+document.getElementById('mbox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || G.started) return;
+  const t = b.textContent.trim(), back = ['戻る', 'やめる', '閉じる', '×'].includes(t) || b.getAttribute('aria-label') === '閉じる';
+  uiSfx(back ? 'uiBack' : b.parentElement.classList.contains('row') && !/^← |→$/.test(t) ? 'uiOk' : 'uiPick');
+}, true);
 // まとめ：残響（ホールの響き）を足し、圧縮して音を大きく、割れないようにする
 function makeMaster(ac) {
   const bus = ac.createGain(), comp = ac.createDynamicsCompressor(), g = ac.createGain(), rev = ac.createConvolver(), wet = ac.createGain();
