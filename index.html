@@ -101,6 +101,13 @@
   #modal h3 { margin:0 0 8px; font-size:17px; }
   #modal .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
   .note { font-size:12px; color:var(--dim); }
+  /* 記録を文字で表示（#194）：番号のボタン、コピーのボタン（GitHub のコードの欄と同じく、欄の右上。押すと「コピーしました」に変わって戻る）、文字の欄 */
+  #mbox .rtPager { display:flex; flex-wrap:wrap; gap:4px; margin:8px 0; } #mbox .rtPager .btn { min-width:40px; min-height:40px; padding:4px 8px; }
+  #mbox .rtHead { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; color:var(--dim); margin-bottom:4px; }
+  #mbox .rtCopy { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; font-size:13px; } #mbox .rtCopy svg { width:16px; height:16px; flex:none; }
+  #mbox .rtCopy.done { border-color:#3fb950; color:#3fb950; }
+  #mbox .rtText { margin:0; padding:8px; background:#0b1122; border:1px solid #2c3d6b; border-radius:8px; font:12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    white-space:pre-wrap; word-break:break-all; max-height:40vh; overflow:auto; -webkit-overflow-scrolling:touch; }
   /* 記録をリポジトリに保存：設定の画面と、結果の知らせ */
   #mbox input.rp { width:100%; font-size:16px; padding:6px 8px; background:#16213d; color:var(--text); border:1px solid #2c3d6b; border-radius:8px; margin:2px 0 8px; }
   #mbox ol.rp { margin:4px 0 8px; padding-left:20px; font-size:13px; line-height:1.55; } #mbox a { color:#7cf9ff; }
@@ -112,7 +119,7 @@
   #rpShowBtn { position:fixed; right:8px; bottom:calc(8px + env(safe-area-inset-bottom)); z-index:8; display:none; opacity:.7; font-size:13px; }
   body.replay #rpBar { display:block; } body.replay { padding-bottom:110px; }
   body.replay.rpHidden #rpBar { display:none; } body.replay.rpHidden #rpShowBtn { display:block; } body.replay.rpHidden { padding-bottom:0; }
-  body.replay #exportBtn, body.replay #repoSaveBtn, body.replay #repoSetBtn { display:none !important; }
+  body.replay #exportBtn, body.replay #recTextBtn, body.replay #repoSaveBtn, body.replay #repoSetBtn { display:none !important; }
   #repoMsg { position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:30; max-width:92%; width:380px; background:#101a33; border:1px solid #7cf9ff; border-radius:8px; padding:8px 10px; font-size:13px; line-height:1.5; display:none; cursor:pointer; }
   #repoMsg.err { border-color:#ff4d6d; }
   /* 説明まわり */
@@ -187,7 +194,7 @@
   <div class="sec">会社<span class="q" data-tip="タイルが2枚以上つながると会社になります。その会社のタワーがウイルスを倒すと、株価が上がります。会社どうしがつながると合併して、吸収された会社の株主にボーナスが出ます">？</span></div>
   <table id="cos"></table>
   </div>
-  <div class="grp" id="gLog"><button class="btn" id="exportBtn" style="margin:4px 0">記録をファイルに書き出す</button> <button class="btn" id="repoSaveBtn" style="margin:4px 0">リポジトリに保存</button> <button class="btn" id="repoSetBtn" style="margin:4px 0">保存先の設定</button><div id="log"></div></div>
+  <div class="grp" id="gLog"><button class="btn" id="exportBtn" style="margin:4px 0">記録をファイルに書き出す</button> <button class="btn" id="recTextBtn" style="margin:4px 0">記録を文字で表示</button> <button class="btn" id="repoSaveBtn" style="margin:4px 0">リポジトリに保存</button> <button class="btn" id="repoSetBtn" style="margin:4px 0">保存先の設定</button><div id="log"></div></div>
 <div id="repoMsg" role="status"></div>
 <script src="keygate.js"></script>
 </div></div>
@@ -502,6 +509,44 @@ function exportRecord() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
   a.download = `stock-defense-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+// 記録を文字で表示（#194）：ダウンロードできないブラウザ向け。書き出すファイルと同じ1行の文字を、REC_CHUNK 文字ずつに分けて画面に出す。
+// 1つめから順につなげると、書き出すファイルと同じ中身になる（番号など欄の外の文字は、コピーする中身に入れない）
+const REC_CHUNK = 15000;
+function recordChunks(s) {
+  const out = [];
+  for (let i = 0; i < s.length;) {
+    let j = Math.min(s.length, i + REC_CHUNK);
+    const c = s.charCodeAt(j - 1); if (j < s.length && c >= 0xD800 && c <= 0xDBFF) j--;   // 絵文字など2つで1文字のものを、間で切らない
+    out.push(s.slice(i, j)); i = j;
+  }
+  return out;
+}
+const COPY_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>';
+async function copyText(s) {
+  try { await navigator.clipboard.writeText(s); return true; } catch (e) {}
+  try { const ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+function showRecordText(text = JSON.stringify(recordNow()), i = 0) {   // text：開いたときの記録（ページを替えても、同じ記録のまま）
+  const parts = recordChunks(text), n = parts.length; i = Math.max(0, Math.min(n - 1, i));
+  modal(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0">記録を文字で表示</h3><button class="btn" id="rtClose" aria-label="閉じる" style="margin-left:auto;padding:0;width:44px;height:44px;font-size:20px">×</button></div>
+    <p class="note" style="margin:6px 0 0">記録のファイルの中身を、${REC_CHUNK.toLocaleString()} 文字ずつ ${n} つに分けて出しています（全部で ${text.length.toLocaleString()} 文字）。1 から ${n} まで順につなげると、記録をファイルに書き出したときと同じ中身になります。</p>
+    ${n > 1 ? `<div class="rtPager">${parts.map((_, k) => `<button class="btn${k === i ? ' on' : ''}" data-rt="${k}" aria-label="${k + 1} / ${n}">${k + 1}</button>`).join('')}</div>` : ''}
+    <div class="rtHead" style="${n > 1 ? '' : 'margin-top:8px'}"><span>${i + 1} / ${n}（${parts[i].length.toLocaleString()} 文字）</span><button class="btn rtCopy" id="rtCopy" aria-label="${i + 1} / ${n} をコピー">${COPY_ICON}<span>コピー</span></button></div>
+    <pre class="rtText" id="rtText"></pre>`,
+    n > 1 ? [['← 前へ', () => showRecordText(text, i - 1)], i === n - 1 ? ['閉じる', () => {}, '#7cf9ff'] : ['次へ →', () => showRecordText(text, i + 1), '#7cf9ff']] : [['閉じる', () => {}, '#7cf9ff']]);
+  const row = document.querySelector('#mbox .row'); row.style.justifyContent = n > 1 ? 'space-between' : 'flex-end'; if (n > 1 && !i) row.firstChild.style.visibility = 'hidden';
+  const pre = document.getElementById('rtText'); pre.textContent = parts[i];
+  document.getElementById('rtClose').onclick = hideModal;
+  document.querySelectorAll('#mbox [data-rt]').forEach(b => b.onclick = () => showRecordText(text, +b.dataset.rt));
+  const cp = document.getElementById('rtCopy'); let timer = 0;
+  cp.onclick = async () => {
+    const ok = await copyText(parts[i]);
+    if (!ok) { const r = document.createRange(); r.selectNodeContents(pre); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }   // コピーできないときは、欄の文字を選んでおく
+    cp.classList.toggle('done', ok); cp.innerHTML = ok ? `${CHECK_ICON}<span>コピーしました</span>` : `${COPY_ICON}<span>コピーできませんでした。選んである文字をコピーしてください</span>`;
+    clearTimeout(timer); timer = setTimeout(() => { cp.classList.remove('done'); cp.innerHTML = `${COPY_ICON}<span>コピー</span>`; }, ok ? 2000 : 6000);
+  };
 }
 
 // ===== 記録をリポジトリに保存（ユーザーが作った非公開リポジトリに、1局1ファイルで GitHub の contents API で書く） =====
@@ -1448,7 +1493,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.111'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.112'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -3071,7 +3116,7 @@ function renderTrack() {
 function turnText() {
   const p = G.actor;
   if (G.replay) return rpTurnText();
-  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + '<button class="btn" data-end="export">記録を書き出す</button>' + (isClient() && !clientSaves() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
+  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + '<button class="btn" data-end="export">記録を書き出す</button> <button class="btn" data-end="text">記録を文字で表示</button>' + (isClient() && !clientSaves() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
   const left = AUTO ? '' : `使える時間：あと${Math.max(0, G.limit - me().t)}`;
   if (!p) return ['全員の番が終わりました', 'WAVEが終わると、また行動できます'];
   if (p !== me()) return [`${p.name} の番`, left];
@@ -3107,7 +3152,7 @@ function renderTurn() {
     el.dataset.html = html; el.innerHTML = html;
     el.classList.remove('open');
     const mb = el.querySelector('[data-more]'); if (mb) mb.onclick = () => { mb.textContent = el.classList.toggle('open') ? 'とじる' : 'くわしく'; };   // 開いたら「とじる」で閉じられる
-    document.querySelectorAll('#turn [data-end]').forEach(bt => bt.onclick = () => { const e = bt.dataset.end; e === 'result' ? showResult() : e === 'export' ? exportRecord() : e === 'repo' ? saveRecordToRepo() : e === 'repoSet' ? showRepoSettings() : playAgain(); });
+    document.querySelectorAll('#turn [data-end]').forEach(bt => bt.onclick = () => { const e = bt.dataset.end; e === 'result' ? showResult() : e === 'export' ? exportRecord() : e === 'text' ? showRecordText() : e === 'repo' ? saveRecordToRepo() : e === 'repoSet' ? showRepoSettings() : playAgain(); });
   }
   renderGuide();
 }
@@ -3334,6 +3379,7 @@ function renderMarket() {
   el.appendChild(box);
 }
 document.getElementById('exportBtn').onclick = exportRecord;
+document.getElementById('recTextBtn').onclick = () => showRecordText();
 document.getElementById('repoSaveBtn').onclick = () => saveRecordToRepo();
 document.getElementById('repoSetBtn').onclick = () => showRepoSettings();
 function renderLog() { document.getElementById('log').innerHTML = G.log.map(t => `<div>${esc(t)}</div>`).join(''); } // ホストから届く記録もあるので、文字として出す
