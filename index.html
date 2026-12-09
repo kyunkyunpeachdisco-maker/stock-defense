@@ -385,7 +385,7 @@ const COURSES = [
   { name:'ゲートウェイ', hpMul:.97, note:'左の入口から右の出口へウイルスが進む、基本の盤',
     entrances:[[0, 6], [0, 7]], exit:[11, 6],
     block:[], fast:[[1, 6], [1, 7], [2, 6]], heal:[[10, 5], [10, 6]] },
-  { name:'はさみうち', hpMul:1, early:.7, note:'入口が左上と左下の2か所。10回目までは片方ずつ交互に、そのあとは両方からウイルスが来る。群れのウイルスが多い',
+  { name:'はさみうち', hpMul:1, early:.7, note:'入口が左上と左下の2か所で、ウイルスは両方から来る。群れのウイルスが多い',
     entrances:[[0, 0], [0, 12]], exit:[11, 6],
     block:[[4, 3], [4, 9], [8, 6]], fast:[[6, 2], [6, 10]], heal:[[9, 5], [9, 7]] },
   { name:'縦断', hpMul:.9, note:'上の入口から下の出口へウイルスが進む。真ん中に、ウイルスが速くなるマスがある。速いウイルスが多い',
@@ -1497,18 +1497,12 @@ function coverCells(c, range) {
 // 作り直し（2つ目の形）：敵1体が受ける火力は、そのマスのタワーの火力を、そのマスを通る敵の割合（全部の入口を合わせた流れ。全員なら1）で
 // 分けた分（割合が小さいほど取り合う敵が少ない。0.25 で頭打ち）。それを入口から出口までの道ごとに足し、いちばん少ない道で見る。
 // タワーのない道が1本でもあれば、そこを通る敵は削られないので守りは弱いと見る（前の形は平均で見たので、広い盤で強いと思い込んだ）
-// はさみうちの WAVE 1〜10 は、片方の入口から全部の敵が来る（spawn）。両方の入口から半分ずつ来るとして流れを数えると、敵1体が受ける火力を2倍に見ていた
-// （全員つよい CPU の24局で、守りきったのは7局。負けは WAVE 3〜5 に固まっていた。Gemini の第2戦も WAVE 3 の盤を「負ける見込み 37%」と見て、次の波で7点失った。#183）。
-// その波は、入口ごとに「全部の敵がその入口から来る」として流れを数え、いちばん手薄な入口で見る（どちらの入口の波も来るので、両方そろえる）。?solo=0 で前の形
-const SOLO = PARAMS.get('solo') !== '0';
-const soloWave = () => SOLO && COURSE === 1 && (waveActive() ? G.wave : G.wave + 1) <= 10;
 function forkDefense(dist, towers) {
-  const dpsAt = new Map(), slowAt = new Map(), solo = soloWave();
-  let F = new Map();
+  const dpsAt = new Map(), slowAt = new Map();
   for (const t of towers) for (const k of coverCells(t.c, t.range)) { dpsAt.set(k, (dpsAt.get(k) || 0) + t.dps); slowAt.set(k, Math.max(slowAt.get(k) || 0, t.slow)); }
   const pow = k => (dpsAt.get(k) || 0) / (1 - (slowAt.get(k) || 0));
   const nxMemo = new Map(), nextOf = k => { let r = nxMemo.get(k); if (!r) { const d = dist[k]; if (!d) r = []; else { const [x, y] = k.split(',').map(Number); r = neighbors(x, y).map(([a, b]) => key(a, b)).filter(kk => dist[kk] === d - 1); } nxMemo.set(k, r); } return r; };
-  // 1. 全部の入口を合わせた流れ（片方の入口から来る波は、その入口だけの流れ）
+  // 1. 全部の入口を合わせた流れ
   const flowOf = ents => { const F1 = new Map(); for (const [ex, ey] of ents) {
     let level = new Map([[key(ex, ey), 1 / ents.length]]), guard = 0;
     while (level.size && guard++ < 300) {
@@ -1517,10 +1511,9 @@ function forkDefense(dist, towers) {
       level = next;
     }
   } return F1; };
-  if (!solo) F = flowOf(ENTRANCES);
+  const F = flowOf(ENTRANCES);
   // 2. 入口ごとに、出口までの道のうち受ける火力がいちばん少ない道
   return ENTRANCES.map(([ex, ey]) => {
-    if (solo) F = flowOf([[ex, ey]]);
     let level = new Map([[key(ex, ey), 0]]), best = Infinity, guard = 0;
     while (level.size && guard++ < 300) {
       const next = new Map();
@@ -1537,7 +1530,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.117'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.118'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2341,7 +2334,7 @@ function turnTick(dt) {
 const WAVE_STYLE = {
   // ゲートウェイ：基準
   0: { mix:n => n <= 5 ? { fast:.35 } : n <= 10 ? { fast:.25, hard:.2, swarm:.15 } : { fast:.2, hard:.2, swarm:.15, healer:.1 }, boss:5 },
-  // はさみうち：群れが多め。1〜10回目は左右から交互、11回目からは両側から（spawn で入口を決める）
+  // はさみうち：群れが多め。WAVE 1 から両方の入口から来る（#183。前は1〜10回目が片側ずつ交互で、序盤に崩れやすかった）
   1: { mix:n => n <= 5 ? { fast:.25, swarm:.1 } : n <= 10 ? { fast:.2, hard:.15, swarm:.3 } : { fast:.15, hard:.2, swarm:.3, healer:.1 }, boss:5 },
   // 縦断：速い敵が多め。後半は回復も多め
   2: { mix:n => n <= 5 ? { fast:.35 } : n <= 10 ? { fast:.45, hard:.15, swarm:.1 } : { fast:.4, hard:.15, swarm:.1, healer:.15 }, boss:5 },
@@ -2362,8 +2355,7 @@ function makeWave(n) {
   return list;
 }
 function spawn(type) {
-  // はさみうち：1〜10回目の波は左右から交互に、11回目からは両側から
-  const ent = COURSE === 1 && G.wave <= 10 ? G.wave % 2 : rnd(ENTRANCES.length, RNG.wave), [ex, ey] = ENTRANCES[ent];
+  const ent = rnd(ENTRANCES.length, RNG.wave), [ex, ey] = ENTRANCES[ent];
   // 最初の3回の波だけ敵を弱くする（?early=0.5 なら波1は半分、波4でふつうに戻る。ふつうは1、入口が隅のコースはコースごとの値）
   const E = +(PARAMS.get('early') || Math.min(COURSES[COURSE].early || 1, DIFFS[DIFF].early || 1)), early = G.wave <= 3 ? E + (1 - E) * (G.wave - 1) / 3 : 1;
   const def = ENEMY[type], hp = Math.round(def.hp * (6 + effWave(G.wave) * HP_GROWTH) * early * (COURSES[COURSE].hpMul || 1) * playerHp() * diffHp() * (POWERS ? POWER_HP : 1) * 10) / 10;  // 回を追うごとに硬くする（数字は仮）
