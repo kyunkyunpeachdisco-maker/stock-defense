@@ -37,7 +37,9 @@
   #top .brk { display:none; }
   #top .hl, #setupNote { display:none; }
   /* PC：上の帯は1段。入りきらないとき（預かりが付いたときなど）は、スマホと同じ2段にする（前はメニューだけが2段目に落ちていた） */
-  @media (min-width:481px) { #top { flex-wrap:nowrap; } #top .btn { flex:none; }
+  /* #208：対局中はタブを2段目に置くので、PC の幅でも2段にする */
+  @media (min-width:481px) { #top { flex-wrap:nowrap; } #top .btn { flex:none; } body:not(.pre):not(.replay):not(.ttl) #top { flex-wrap:wrap; gap:2px 8px; }
+    body:not(.pre):not(.replay):not(.ttl) #top #wave { flex:1 1 0; } body:not(.pre):not(.replay):not(.ttl) #top .btn { order:1; } body:not(.pre):not(.replay):not(.ttl) #top .brk { display:block; flex-basis:100%; height:0; order:2; } body:not(.pre):not(.replay):not(.ttl) #top #life { order:3; } body:not(.pre):not(.replay):not(.ttl) #top #money { order:4; }
     #top.two { flex-wrap:wrap; gap:2px 8px; } #top.two #wave { flex:1 1 0; } #top.two .btn { order:1; } #top.two .brk { display:block; flex-basis:100%; height:0; order:2; } #top.two #life { order:3; } #top.two #money { order:4; } }   /* 「遊び方」「メニュー」の文字は出さず、？と≡だけ（文字ありだと、どの幅でもメニューが2段目に折り返していた） */
   @media (max-width:480px) { #top { flex-wrap:wrap; gap:2px 6px; } #top #wave { flex:1 1 0; } #top .btn { order:1; } #top .brk { display:block; flex-basis:100%; height:0; order:2; } #top #life { order:3; } #top #money { order:4; } #top .big { font-size:14px; } #top .btn { white-space:nowrap; }
     /* スマホ：縦に長くならないよう、手札・ボタン・株の場を詰める */
@@ -133,39 +135,53 @@
   #turn .now { color:#7cf9ff; font-weight:bold; }
   #turn .sub { display:block; font-size:12px; color:var(--dim); }
   .sec { font-size:12px; color:#9fb0dd; margin:6px 0 0; font-weight:bold; }
-  /* 対局の画面（#204）：いつも出すのは、上の帯・盤・案内・時間トラック・株価（ベース）。手札・会社一覧・会社の能力一覧は、画面の右端の見出しタブで開く引き出し。
-     引き出しはベースの上に重なって出るので、開け閉めしてもベースは動かず、ページも伸びない（JTLD の「映像」「地図」「通信」と同じ形） */
+  /* 対局の画面（#204・#208）：いつも出すのは、上の帯・盤・案内・時間トラック・会社の表（ベース）。手札とリファレンス（会社の能力・タワーの性能）は、
+     上の帯の2段目（ライフと所持金の右）のタブで開く引き出し。引き出しはベースの上に重なって出るので、開け閉めしてもベースは動かず、ページも伸びない */
   .grp.hide { display:none; }
-  #side { position:fixed; right:0; top:60px; z-index:7; width:min(calc(100vw - 38px), 460px); transform:translateX(100%); transition:transform .2s ease-out; }
-  #side.open { transform:none; }
-  #stabs { position:absolute; left:-30px; top:0; display:flex; flex-direction:column; gap:5px; }
-  .stab { writing-mode:vertical-rl; text-orientation:upright; white-space:nowrap; width:30px; padding:10px 0; margin:0; font:inherit; font-size:13px; letter-spacing:.08em; line-height:1; background:#0f1730; color:#cfd8ff; border:1px solid #3a4d85; border-right:0; border-radius:8px 0 0 8px; cursor:pointer; box-shadow:-3px 0 8px rgba(0,0,0,.5); }
+  #side { position:fixed; left:0; right:0; top:60px; z-index:7; display:none; max-width:560px; margin:0 auto; }   /* タブレットの幅でも、盤より広げすぎない */
+  #side.open { display:block; }
+  @media (min-width:960px) { #side { left:auto; width:460px; margin:0; } }
+  #stabs { order:5; margin-left:auto; display:flex; gap:4px; }
+  .stab { white-space:nowrap; padding:3px 10px; margin:0; font:inherit; font-size:13px; line-height:1.4; background:#0f1730; color:#cfd8ff; border:1px solid #3a4d85; border-radius:8px; cursor:pointer; }
   .stab.on { background:#24407a; border-color:#7cf9ff; color:#fff; }
-  #tabBody { overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0b1124f5; border:1px solid #3a4d85; border-right:0; border-radius:0 0 0 8px; padding:8px 10px; box-shadow:-6px 0 18px rgba(0,0,0,.6); }
-  body.pre #side, body.replay #side { display:none; }
-  /* スマホ：盤の右に、見出しタブの分の幅を空ける */
-  @media (max-width:959px) { body:not(.replay) #cvBox { margin:0 32px 0 0 !important; } }
-  /* 株価のタブ：1社2行（数の行と、能力・公開した株券の行）。見出しと名前は途中で折り返さない */
-  #cos tr:first-child th, #cos tr.m td:first-child { white-space:nowrap; }
-  #cos tr.m td { border-bottom:none; padding-bottom:0; }
-  #cos tr.sub td, #cos tr.sub th { text-align:left; font-size:11px; padding-top:1px; }
-  #cos tr.sub th { font-weight:normal; color:var(--dim); }
-  #cos .hd { display:inline-block; white-space:nowrap; margin-right:8px; }
-  #cos .pl { color:var(--dim); margin-right:8px; }
-  /* 株価（ベース）：会社ごとの株価を、4列の表に並べる。盤にない会社は暗く */
-  #prices { display:grid; grid-template-columns:repeat(4, 1fr); gap:3px 4px; font-size:12px; margin:4px 0 0; }
-  #prices .pc { white-space:nowrap; overflow:hidden; display:flex; align-items:center; gap:3px; background:var(--panel); border-radius:5px; padding:2px 5px; }
-  #prices .pc .nm { overflow:hidden; text-overflow:clip; }
-  #prices .pc b { color:#ffe066; margin-left:auto; }
-  #prices .pc.off { opacity:.4; }
+  #tabBody { overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0b1124f5; border:1px solid #3a4d85; border-radius:0 0 8px 8px; padding:8px 10px; box-shadow:0 6px 18px rgba(0,0,0,.6); }
+  body.pre #side, body.replay #side, body.pre #stabs, body.replay #stabs, body.ttl #stabs { display:none; }
+  /* 会社の表（ベース。#208）：1社1行。公開した株券は、プレイヤーごとの列（見出しは、その人の色の丸に頭文字） */
+  #cos { width:100%; border-collapse:collapse; font-size:11px; line-height:1.25; margin-top:3px; }
+  #cos th, #cos td { padding:1px 2px; text-align:right; white-space:nowrap; border-bottom:1px solid #1c284a; }
+  #cos th { color:#9fb0dd; font-weight:normal; }
+  #cos td:first-child, #cos th:first-child { text-align:left; }
+  #cos .st { text-align:left; color:#ffe066; letter-spacing:-1px; }
+  #cos .pr { color:#ffe066; font-weight:bold; }
+  #cos .sw { width:8px; height:8px; }
+  #cos tr.off { opacity:.4; }
+  #cos .ny td { text-align:left; color:#8a94b4; white-space:normal; }
+  #cos th.pi { text-align:center; padding:1px; }
+  .ini { display:inline-block; width:18px; height:18px; border-radius:50%; color:#000; font-weight:bold; font-size:11px; line-height:18px; text-align:center; vertical-align:middle; overflow:hidden; white-space:nowrap; }
+  .ini.two { font-size:8.5px; letter-spacing:-.5px; }
+  @media (max-width:340px) { #cos { font-size:10px; } #cos th, #cos td { padding:1px; } #cos .st { letter-spacing:-2px; } }   /* 幅320で6人のとき、表が横にはみ出していた */
+  /* リファレンス：会社の能力（会社の色の線と名前）と、タワーの性能の表 */
+  .rsec { font-size:13px; color:#7cf9ff; font-weight:bold; margin:4px 0 4px; }
+  .rsec + .note { margin-bottom:2px; }
+  #pwList .rsec:not(:first-child) { margin-top:12px; }
+  #twT { width:100%; border-collapse:collapse; font-size:12px; }
+  #twT td, #twT th { padding:3px; border-bottom:1px solid #22305a; vertical-align:top; text-align:left; }
+  #twT th { color:#9fb0dd; font-weight:normal; white-space:nowrap; }
+  #twT td.n { text-align:right; white-space:nowrap; }
+  #twT tr:not(.d) td { border-bottom:none; padding-bottom:0; } #twT tr.d td { color:var(--dim); padding-top:1px; }
+  /* 投資信託への交換：基準価額を枠で出す */
+  .exTo { display:flex; align-items:center; gap:6px; border:1.5px solid; border-radius:8px; padding:4px 8px; margin:4px 0 6px; font-size:13px; background:#140f24; }
+  .exTo .sw { display:inline-block; width:10px; height:10px; border-radius:2px; }
+  .exTo .lb { font-size:11px; color:var(--dim); }
+  .exTo b { color:#ffe066; margin-left:auto; font-size:15px; }
   .frame { border:1px solid #2b3a66; border-radius:8px; padding:4px 8px 8px; margin:0 0 8px; }
   .frame > .fhead { font-size:13px; font-weight:700; color:#cfd8ff; margin:0 0 4px; }
-  #pwList .pwi { padding:5px 0; border-bottom:1px solid #22305a; font-size:12px; }
+  #pwList .pwi { padding:5px 0 5px 7px; border-bottom:1px solid #22305a; border-left:3px solid; font-size:12px; }
   #pwList .pwi .pw { color:#ffe9a8; }
   #pwList .pwi div { color:var(--dim); margin-top:2px; word-break:auto-phrase; }
   /* 札の説明は、言葉の途中で折り返さない（対応するブラウザで） */
   /* 言葉の途中で折り返さない（#205）：文には言葉の切れ目に <wbr> を入れてあり（phr）、そこでだけ折り返す。入りきらない長い言葉だけは、どこでも折り返す */
-  #turn, #info, .sgrid .btn, .tile .eff, #pwList .pwi div, #mbox .row .btn, #cos td { word-break:keep-all; overflow-wrap:anywhere; }
+  #turn, #info, .sgrid .btn, .tile .eff, #pwList .pwi div, #mbox .row .btn, #twT td { word-break:keep-all; overflow-wrap:anywhere; }
   #mbox .mset { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
   @media (max-width:680px) {
     /* 手札は3枚ずつ2段で、6枚とも見えるように。置く・強化は盤の上のメニューで行うので、下の「置く」は出さない */
@@ -199,17 +215,17 @@
     <button class="btn" id="ffBtn" style="padding:4px 8px;font-size:13px;display:none" data-tip="早回し。押すたびに1倍、2倍、3倍と切り替わります。持ち時間は早回ししても同じ速さで減ります"><svg width="11" height="12" viewBox="0 0 11 12" style="vertical-align:-1px" aria-label="早回し"><path d="M2 1.2v9.6a.6.6 0 0 0 .9.5l7.6-4.8a.6.6 0 0 0 0-1L2.9.7a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg></button>
     <button class="btn" id="helpBtn" data-tip="遊び方" aria-label="遊び方">？<span class="hl"> 遊び方</span></button>
     <button class="btn" id="menuBtn" style="padding:4px 10px;font-size:13px" aria-label="メニュー" data-tip="メニュー">≡<span class="hl"> メニュー</span></button>
+    <span id="stabs" role="tablist"><button class="stab" data-tab="hand" role="tab">手札</button><button class="stab" data-tab="pw" role="tab">リファレンス</button></span>
   </div>
   <div id="cvBox" style="position:relative"><canvas id="cv"></canvas><div id="bmenu"></div></div>
   <div id="turn"></div>
   <div id="info" class="note" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:2px 2px 4px"></div>
   </div><div id="colR">
   <div class="grp" id="gTrack">
-  <div class="sec">時間トラック<span class="q" data-tip="丸は、プレイヤー1人ひとりのコマだと考えてください。コマがいちばん左にある人が、次に行動します。行動すると、使った時間の分だけコマが右へ進みます。コマがピンクの線に着くか、線を越えた人は、次のWAVEが終わるまで行動できません">？</span></div>
-  <div id="track"></div>
+  <div id="track" data-tip="時間トラック。丸は、プレイヤー1人ひとりのコマです。コマがいちばん左にあるプレイヤーが、次に行動します。行動すると、使った時間の分だけコマが右へ進みます。コマがピンクの線に着いたか、線を越えたプレイヤーは、次のWAVEが終わるまで行動できません"></div>
   </div>
-  <div class="grp" id="gPrice"><div id="prices"></div></div>
-  <aside id="side"><div id="stabs" role="tablist"><button class="stab" data-tab="hand" role="tab">手札</button><button class="stab" data-tab="cos" role="tab">会社一覧</button><button class="stab" data-tab="pw" role="tab">会社の能力一覧</button></div>
+  <div class="grp" id="gPrice"><table id="cos"></table></div>
+  <aside id="side">
   <div id="tabBody">
   <div class="grp" id="gHand">
   <div class="frame" id="fHand"><div class="fhead">手札</div>
@@ -226,9 +242,6 @@
   <div class="frame" id="fMarket"><div class="fhead">場札</div>
   <div id="market" style="padding:4px 0"></div>
   </div>
-  </div>
-  <div class="grp" id="gCos">
-  <table id="cos"></table>
   </div>
   <div class="grp" id="gPw"><div id="pwList"></div></div>
   </aside>
@@ -1530,7 +1543,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.118'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.119'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2855,9 +2868,9 @@ const BASE_H = () => { const h = id => document.getElementById(id).offsetHeight;
 let baseH = 0;
 function resize() {
   let w = Math.min(document.getElementById('wrap').clientWidth - 12, 548);
-  // 1列の画面（スマホなど）：盤の右に見出しタブの幅を空け、盤の下に、案内・次のWAVE・時間トラック・株価が入る高さを残す。足りなければ盤を小さくする（#204）
+  // 1列の画面（スマホなど）：盤の下に、案内・次のWAVE・時間トラック・会社の表が入る高さを残す。足りなければ盤を小さくする（#204）。盤は中央に置き、横に幅を空けない（#208）
   baseH = BASE_H();
-  if (innerWidth < 960 && !document.body.classList.contains('replay')) w = Math.max(160, Math.min(w - 32, (innerHeight - baseH) * Math.sqrt(3) * (COLS + .5) / (1.5 * ROWS + .5)));
+  if (innerWidth < 960 && !document.body.classList.contains('replay')) w = Math.max(160, Math.min(w, (innerHeight - baseH) * Math.sqrt(3) * (COLS + .5) / (1.5 * ROWS + .5)));
   S = w / (Math.sqrt(3) * (COLS + .5));
   const h = S * (1.5 * ROWS + .5);
   const dpr = DPR();
@@ -3335,37 +3348,36 @@ function renderMenu() {
   el.style.left = Math.max(2, Math.min(W - w - 2, px - w / 2)) + 'px';
   el.style.top = Math.max(2, py - S * 1.2 - hh > 2 ? py - S * 1.2 - hh : Math.min(H - hh - 2, py + S * 1.2)) + 'px';
 }
-// 株価：タブの外に、いつも出す（盤にある会社と投資信託）。会社一覧のタブ：タイル・倒した・残り・公開した株券。
-// 会社の能力一覧のタブ：全社の能力の名前と説明を並べる（ルールの情報なので、対局の情報と分ける。#199 のオーナー訂正）
+// 会社の表：タブの外に、いつも出す（#208）。1社1行で、会社・★・タイル・倒した・株価・残り・公開した株券（プレイヤーごとの列）。盤にない会社は暗く
+// リファレンスのタブ：会社の能力（会社の色で分ける）と、タワーの性能を並べる（ルールの情報なので、対局の情報と分ける。#199・#208）
+// プレイヤーの頭文字：名前の1文字目（CPU は「C1」の形の1文字目）。同じ対局で頭文字が同じ人だけ、2文字目まで出す（#208）
+const iniOf = p => { const ch = q => [...q.name.replace('CPU', 'C')], two = G.players.filter(q => ch(q)[0] === ch(p)[0]).length > 1; return { t:ch(p).slice(0, two ? 2 : 1).join(''), two }; };
 function renderCos() {
-  const el = document.getElementById('cos');
-  const th = (t, tip) => `<th data-tip="${tip}">${t}</th>`;
-  const hold = co => {
-        const hs = G.players.filter(p => p.shares[co.id]).sort((a, b) => b.shares[co.id] - a.shares[co.id]);
-        const top = hs.length ? hs[0].shares[co.id] : 0, second = hs.filter(p => p.shares[co.id] === top).length > 1 ? -1 : hs.map(p => p.shares[co.id]).find(c => c < top);
-        return hs.map(p => { const c = p.shares[co.id]; return `<span class="hd" style="color:${p.color}">${c === top ? '◎' : c === second ? '○' : ''}${p.name.replace('CPU', 'C')}×${c}</span>`; }).join('');
-  };
-  let h = '<tr>' + th('会社', '灰色の会社は、いま盤にありません') + th('タイル', 'その会社のタイルの数。11枚以上になると、合併で吸収されません') + th('倒した', 'その会社のタワーが倒したウイルスの数。多いほど株価が上がります。ウイルスを遅くした会社や、ハニーポットでおびき寄せた会社が、倒した会社と別のときは、それらの会社で等分して数えます')
-    + th('残り', '場と山札に残っている、その会社の株券の枚数') + '</tr>'
-    ;
-  const pub = h => `<span class="pl" data-tip="プレイヤーごとの、公開している枚数。◎が筆頭、○が次点です">公開した株券</span>${h || '<span class="pl">なし</span>'}`;
-  const rowOf = co => co.active || G.players.some(p => p.shares[co.id]);
+  const el = document.getElementById('cos'), ps = G.players;
+  const th = (t, tip, at = '') => `<th ${at} data-tip="${tip}">${t}</th>`;
+  // ◎は筆頭、○は次点（筆頭が2人以上いるときは、次点はいない）
+  const hold = id => { const hs = ps.map(p => p.shares[id] || 0), top = Math.max(...hs), sec = hs.filter(c => c === top).length > 1 ? -1 : Math.max(0, ...hs.filter(c => c < top));
+    return ps.map((p, i) => { const c = hs[i]; return `<td style="color:${p.color}">${c ? (c === top ? '◎' : c === sec ? '○' : '') + c : ''}</td>`; }).join(''); };
+  let h = '<tr>' + th('会社', '暗く表示された会社は、いま盤面にタイルがありません', 'rowspan="2"') + th('★', '★2個の会社の株価には100が、★3個の会社の株価には200が足されます', 'rowspan="2" class="st"')
+    + th('タイル', '会社ごとのタイルの数。タイルが11枚以上の会社は、合併で吸収されません', 'rowspan="2"') + th('倒した', '会社ごとの、タワーが倒したウイルスの数。倒した数が多い会社ほど、株価が上がります。ある会社のタワーが倒したウイルスを、ほかの会社のタワーが遅くしたりハニーポットでおびき寄せたりしていたときは、倒した数が関わった会社で等分されます', 'rowspan="2"')
+    + th('株価', '株価は、株券を1枚公開するときに払う額です。筆頭と次点がもらうお金も、株券を売るときの額も、株価で決まります。株価のもとになるのは、会社のタワーが倒したウイルスの数です', 'rowspan="2"')
+    + th('残り', '場札と山札に残っている、会社ごとの株券の枚数', 'rowspan="2"') + th('公開した株券', 'プレイヤーごとの、公開している株券の枚数。◎が筆頭、○が次点です', `colspan="${ps.length}" style="text-align:center"`) + '</tr><tr>'
+    + ps.map(p => { const n = iniOf(p); return `<th class="pi" data-tip="${esc(p.name)}"><span class="ini${n.two ? ' two' : ''}" style="background:${p.color}">${esc(n.t)}</span></th>`; }).join('') + '</tr>';
+  const rowOf = co => co.active || ps.some(p => p.shares[co.id]);
   G.cos.filter(rowOf).forEach(co => {
-    const op = `style="opacity:${co.active ? 1 : .4}"`;
-    h += `<tr class="m" ${op}><td><span class="sw" style="background:${co.color}"></span>${co.name} ${'★'.repeat(co.tier + 1)}</td>` +
-      `<td>${co.active ? coSize(co.id) : '-'}</td><td>${co.active ? Math.round(co.kills * 10) / 10 : '-'}</td><td>${availOf(co.id)}</td></tr>` +
-      `<tr class="sub" ${op}><td colspan="4">${pub(hold(co))}</td></tr>`;
+    h += `<tr class="${co.active ? '' : 'off'}"><td><span class="sw" style="background:${co.color}"></span>${co.name}</td><td class="st">${'★'.repeat(co.tier + 1)}</td>`
+      + `<td>${co.active ? coSize(co.id) : '-'}</td><td>${co.active ? Math.round(co.kills * 10) / 10 : '-'}</td><td class="pr">${price(co)}</td><td>${availOf(co.id)}</td>${hold(co.id)}</tr>`;
   });
-  const cp = G.players.filter(p => p.shares[CENTRAL]).map(p => `<span class="hd" style="color:${p.color}">${p.name.replace('CPU', 'C')}×${p.shares[CENTRAL]}</span>`).join('');
-  h += `<tr class="m"><td data-tip="筆頭も次点もなく、ゲームが終わったときに、そのときの価値と同じ額をもらえます"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託</td><td>-</td><td>-</td><td>${G.centralLeft}</td></tr><tr class="sub"><td colspan="4">${pub(cp)}</td></tr>`;
+  h += `<tr><td data-tip="投資信託には、筆頭も次点もいません。投資信託を持っているプレイヤーは、ゲームが終わったときに、1口につき基準価額と同じ額をもらえます"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託</td><td></td><td>-</td><td>-</td>`
+    + `<td class="pr" data-tip="投資信託の基準価額は、1口あたりの額で、盤面にタイルがある会社の株価の平均です。ただし、公開されている株券が多い会社の株価ほど、平均に大きく響きます">${centralPrice()}</td><td>${G.centralLeft}</td>`
+    + ps.map(p => `<td style="color:${p.color}">${p.shares[CENTRAL] || ''}</td>`).join('') + '</tr>';
   const notYet = G.cos.filter(co => !rowOf(co));
-  if (notYet.length) h += `<tr><td colspan="4" class="note" style="text-align:left">まだない会社：` + notYet.map(co => `<span data-tip="${co.name}：${'★'.repeat(co.tier + 1)}、株価${price(co)}、残り株${availOf(co.id)}"><span class="sw" style="background:${co.color}"></span>${co.name}${'★'.repeat(co.tier + 1)}</span>`).join('　') + '</td></tr>';
+  if (notYet.length) h += `<tr class="ny"><td colspan="${6 + ps.length}">まだない会社：` + notYet.map(co => `<span data-tip="${co.name}：${'★'.repeat(co.tier + 1)}、株価${price(co)}、残り株${availOf(co.id)}"><span class="sw" style="background:${co.color}"></span>${co.name}${'★'.repeat(co.tier + 1)}</span>`).join('　') + '</td></tr>';
   el.innerHTML = h;
-  const ptip = co => `株価は、株券を1枚公開するときに払う額です。筆頭と次点がもらうお金も、株券を売るときの額も、株価で決まります。株価のもとになるのは、${co.name}のタワーが倒したウイルスの数です。★2個の会社の株価には100が、★3個の会社の株価には200が足されます。`;
-  document.getElementById('prices').innerHTML = G.cos.map(co => `<span class="pc${co.active ? '' : ' off'}" data-tip="${co.active ? co.name + '。' : co.name + 'のタイルは、いま盤面にありません。'}${ptip(co)}"><span class="sw" style="background:${co.color}"></span><span class="nm">${co.name}</span><b>${price(co)}</b></span>`).join('')
-    + `<span class="pc" data-tip="投資信託の1口の価値は、盤にある会社の株価の加重平均です（公開されている株券の枚数が多い会社ほど、大きく数えます）"><span class="sw" style="background:${CENTRAL_CO.color}"></span><span class="nm">投資信託</span><b>${centralPrice()}</b></span>`;
-  document.getElementById('pwList').innerHTML = POWERS ? '<div class="note">会社の能力は、同じ会社のタワーすべてに効きます。</div>'
-    + G.cos.map(co => `<div class="pwi"><span class="sw" style="background:${co.color}"></span><b>${co.name}</b> ${'★'.repeat(co.tier + 1)}　<span class="pw">${POWER[co.id].name}</span><div>${phr(POWER[co.id].desc)}</div></div>`).join('') : '';
+  document.getElementById('pwList').innerHTML = (POWERS ? '<div class="rsec">会社の能力</div><div class="note">会社の能力は、同じ会社のタワーすべてに効きます。</div>'
+    + G.cos.map(co => `<div class="pwi" style="border-left-color:${co.color}"><b style="color:${co.color}">${co.name}</b> ${'★'.repeat(co.tier + 1)}　<span class="pw">${POWER[co.id].name}</span><div>${phr(POWER[co.id].desc)}</div></div>`).join('') : '')
+    + '<div class="rsec">タワーの性能</div><table id="twT"><tr><th>タワー</th><th>時間</th><th>射程（マス）</th></tr>'
+    + Object.keys(TYPES).map(k => `<tr><td style="white-space:nowrap"><img src="${iconUrl(k)}" alt="" style="width:16px;height:16px;vertical-align:-3px;background:#16213d;border-radius:4px"> <b>${TYPES[k].name}</b></td><td class="n">${normalTime(k)}</td><td class="n">${TYPES[k].range}</td></tr><tr class="d"><td colspan="3">${phr(TYPE_MID[k])}</td></tr>`).join('') + '</table>';   // はたらきは名前の下の行に（横に並べると列が狭く、文が「、」から始まる行ができた）
 }
 // 能力ありのとき、株の札に会社の能力を出す（名前は札に、中身は長押しの吹き出しに）
 const powerLine = id => POWERS && id !== CENTRAL ? `<br><span class="pw">${phr(POWER[id].name)}</span>` : '';
@@ -3386,13 +3398,14 @@ function renderMarket() {
   };
   // 交換・捨てる：その場面のボタンだけ
   if (ex) {
-    grid(`投資信託に替える株券を選ぶ（投資信託の価値は、いま1口${centralPrice()}）`, [
+    grid('投資信託に替える株券を選ぶ', [
       // 手札の枚数と、公開した枚数（自分・ほかでいちばん多い人）も出す（替えるか決めるのに要る。ユーザー）
       ...[...new Set(me().cards.filter(x => x !== CENTRAL))].map(id => { const co = G.cos[id], n = me().cards.filter(c => c === id).length;
         const top = G.players.filter(q => q !== me()).sort((a, b) => b.shares[id] - a.shares[id])[0];
         const pub = co.active ? `<br><span class="note">公開 あなた${me().shares[id]}、最多${top.shares[id]}</span>` : '';
         return [`${co.name} ×${n}<br><span class="note">${co.active ? '株価' + price(co) : 'まだない'}</span>${pub}${powerLine(id)}`, co.color, () => act(G.viewer || 0, { t:'exchange', id }), true]; }),
-      ['替えない', null, () => act(G.viewer || 0, { t:'exchange', id:null }), true]], el2);
+      ['替えない', null, () => act(G.viewer || 0, { t:'exchange', id:null }), true]], el2)
+      .insertAdjacentHTML('beforebegin', `<div class="exTo" style="border-color:${CENTRAL_CO.color}"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託<span class="lb">基準価額（1口あたり）</span><b>${centralPrice()}</b></div>`);   // 基準価額は、案内文の注釈ではなく枠で出す（#208）
   } else if (dc) {
     grid(`株券の手札は${CARD_MAX}枚まで。捨てる株券を選ぶ（あと${me().cards.length - CARD_MAX}枚）`,
       [...new Set(me().cards)].map(id => [`${coOf(id).name} ×${me().cards.filter(c => c === id).length}<br><span class="note">1枚捨てる</span>${powerLine(id)}`, coOf(id).color, () => act(G.viewer || 0, { t:'discard', id }), true]), el2);
@@ -3403,7 +3416,7 @@ function renderMarket() {
       ...G.market.map((id, mi) => { const co = G.cos[id]; return [`${co.name}<br><span class="note">${co.active ? price(co) : 'まだない'}</span>${powerLine(id)}`, co.color, () => act(G.viewer || 0, { t:'take', mi }), tk,
         (co.active ? `${co.name}の株券。いまの株価は${price(co)}です` : `${co.name}の株券。${co.name}はまだ盤にないので、設立されるまで公開できません`) + powerTip(id)]; }),
       ['山札<br><span class="note">中身は見えない</span>', null, () => act(G.viewer || 0, { t:'take', mi:-1 }), tk && G.deck.length, '山札の一番上の株券を得ます。どの会社の株券かは、得るまで分かりません'],
-      ...(TRUST_PILE === '0' ? [] : [[`投資信託<br><span class="note">${G.centralLeft > 0 ? '残り' + G.centralLeft : '売り切れ'}</span>`, CENTRAL_CO.color, () => act(G.viewer || 0, { t:'take', mi:-2 }), tk && canTakeTrust(), `投資信託。1口の価値は、盤にある会社の株価の加重平均です（いま${centralPrice()}）。筆頭も次点もなく、ゲームが終わったときに、そのときの価値と同じ額をもらえます`]])]);
+      ...(TRUST_PILE === '0' ? [] : [[`投資信託<br><span class="note">${G.centralLeft > 0 ? '残り' + G.centralLeft : '売り切れ'}</span>`, CENTRAL_CO.color, () => act(G.viewer || 0, { t:'take', mi:-2 }), tk && canTakeTrust(), `投資信託。基準価額は、1口あたりの額で、いま${centralPrice()}です。基準価額は、盤面にタイルがある会社の株価の平均です。ただし、公開されている株券が多い会社の株価ほど、平均に大きく響きます。投資信託には、筆頭も次点もいません。投資信託を持っているプレイヤーは、ゲームが終わったときに、1口につき基準価額と同じ額をもらえます`]])]);
     if (tk && canReset(me())) {
       const r = document.createElement('button'); r.className = 'btn'; r.textContent = RESET_FREE ? '場を入れ替える（どれも公開できないときの1回だけ）' : `場の株券を並べ直す（時間${resetTime(me())}）`; r.style.marginTop = '4px';
       r.onclick = () => act(G.viewer || 0, { t:'reset' }); el.appendChild(r);
@@ -3450,7 +3463,7 @@ function renderMarket() {
 }
 function renderLog() { const el = document.getElementById('log'); if (el) el.innerHTML = G.log.map(t => `<div>${esc(t)}</div>`).join(''); } // ホストから届く記録もあるので、文字として出す
 function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); renderTop(); renderTurn(); renderHand(); renderMarket(); renderCos(); renderLayout(); renderTrack(); renderMenu(); }   // トラックは、タブが決まって見えるようになってから並べる
-// 引き出し（手札・会社一覧・会社の能力一覧。#204）：右端の見出しタブを押すと、そのタブの中身が引き出しで出る。開いているタブをもう一度押すと閉じる
+// 引き出し（手札・リファレンス。#204・#208）：上の帯のタブを押すと、そのタブの中身が引き出しで出る。開いているタブをもう一度押すと閉じる
 // 自分の番が来たとき・株券を得るとき（場札の枠は手札の中）・株券を替える・捨てるときは、手札を自然に開く。自分の番が終わったら、手札は自然に閉じる
 // 引き出しが盤に重なる画面（スマホ）では、タイルを選ぶと閉じて、盤の置ける所が見えるようにする
 const MOBILE = window.matchMedia('(max-width:680px)');
@@ -3463,14 +3476,13 @@ function renderLayout() {
   if (pickHand && !lastPick.h) tab = 'hand';
   if (!pickStock && lastPick.s && G.actor !== me() && tab === 'hand') tab = null;
   lastActor = G.actor; lastPick = { s:pickStock, h:pickHand };
-  if (tab === 'pw' && !POWERS) tab = null;
-  document.querySelectorAll('#stabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); b.style.display = b.dataset.tab === 'pw' && !POWERS ? 'none' : ''; });
-  [['gHand', 'hand'], ['gCos', 'cos'], ['gPw', 'pw']].forEach(([id, t]) => document.getElementById(id).classList.toggle('hide', tab !== t));
+  document.querySelectorAll('#stabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
+  [['gHand', 'hand'], ['gPw', 'pw']].forEach(([id, t]) => document.getElementById(id).classList.toggle('hide', tab !== t));
   document.getElementById('side').classList.toggle('open', !!tab);
   if (innerWidth < 960 && G.started && !document.body.classList.contains('replay') && Math.abs(BASE_H() - baseH) > 6) { resize(); G.boardDirty = true; }
   placeSide();
 }
-// 引き出しの位置：スマホは盤の上の端から、PC は株価の下から。下は画面の下の端まで（中身が多いときは、引き出しの中でスクロール）
+// 引き出しの位置：スマホは盤の上の端から、PC は会社の表の下から。下は画面の下の端まで（中身が多いときは、引き出しの中でスクロール）
 function placeSide() {
   const sd = document.getElementById('side'), wide = innerWidth >= 960;
   const top = Math.max(4, Math.round(wide ? document.getElementById('gPrice').getBoundingClientRect().bottom + 8 : document.getElementById('cvBox').getBoundingClientRect().top));
@@ -3688,40 +3700,47 @@ const HOWTO = [
       + htTable(['遊ぶ人数', '2人', '3人', '4人', '5人', '6人'], [['1人が次のWAVEまでに<br>使える時間', ...[2, 3, 4, 5, 6].map(k => PARAMS.get('tt') ? Math.round(+PARAMS.get('tt') / k) : Math.max(5, Math.round(24 / k)))]])
       + `<p>1回目のWAVEの前だけは、使える時間が表の2倍あります。</p>`
       + `<p>ほかのプレイヤーは、人のこともあれば、コンピューターのこともあります。1人で遊ぶときは、ほかのプレイヤーは全員コンピューターです。コンピューターのプレイヤーは、画面では「CPU1」や「C1」のように出ます。</p>`]; },
-  // スマホの画面の並び（上から）：WAVE とボタン・ライフと所持金／縦に大きい盤（右端にタブ、開くと中身が盤の上に重なる）／案内と次のWAVE／時間トラック／株価（#165・#199・#204）
+  // スマホの画面の並び（上から）：WAVE とボタン／ライフと所持金とタブ／盤（タブを開くと、中身が盤の上に重なる）／案内と次のWAVE／時間トラック／会社の表（#165・#199・#204・#208）
   () => { const x0 = 28, x1 = 252, num = (y, t) => htText(13, y, t, '#ffe066', 14);
     const rr = (x, y, w, h, fill = '#141d38', stroke = '#2b3a66', r = 5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.2"/>`;
     const icons = ['<rect x="-3.5" y="-4" width="2.5" height="8" rx="1" fill="#cfd8ff"/><rect x="1" y="-4" width="2.5" height="8" rx="1" fill="#cfd8ff"/>', '<path d="M-2.5 -4.5v9l7-4.5z" fill="#cfd8ff"/>', '？', '≡'];
-    const btns = icons.map((ic, i) => { const cx = 160 + i * 20, cy = 17; return rr(cx - 8.5, cy - 8, 17, 16, '#141d38', '#4d6bb3', 4) + (ic.startsWith('<') ? `<g transform="translate(${cx},${cy})">${ic}</g>` : htText(cx, cy + 4, ic, '#cfd8ff', 10)); }).join('');
-    const top = htText(x0, 21, `WAVE 3/${WAVES}・あなたの番`, '#7cf9ff', 10, 'start') + btns + htText(x0, 41, `♥ ${LIVES}`, '#ff6b81', 10, 'start') + htText(x0 + 32, 41, `所持金 ${START_MONEY}`, '#ffe066', 10, 'start');
+    const btns = icons.map((ic, i) => { const cx = 184 + i * 20, cy = 17; return rr(cx - 8.5, cy - 8, 17, 16, '#141d38', '#4d6bb3', 4) + (ic.startsWith('<') ? `<g transform="translate(${cx},${cy})">${ic}</g>` : htText(cx, cy + 4, ic, '#cfd8ff', 10)); }).join('');
+    // ⑥ タブ：2段目の、ライフと所持金の右。［手札］を開いた形
+    const tabs = rr(166, 31, 28, 14, '#24407a', '#7cf9ff', 4) + htText(180, 41, '手札', '#fff', 8) + rr(197, 31, 55, 14, '#0f1730', '#3a4d85', 4) + htText(224.5, 41, 'リファレンス', '#cfd8ff', 8);
+    const top = htText(x0, 21, `WAVE 3/${WAVES}・あなたの番`, '#7cf9ff', 10, 'start') + btns + htText(x0, 41, `♥ ${LIVES}`, '#ff6b81', 10, 'start') + htText(x0 + 32, 41, `所持金 ${START_MONEY}`, '#ffe066', 10, 'start') + tabs;
     let board = rr(x0, 50, x1 - x0, 170, '#0a0f22', '#2b3a66');
     for (let r = 0; r < 12; r++) for (let c = 0; c < 15; c++) {
       const cx = x0 + 9 + c * 14.6 + (r % 2) * 7.3, cy = 60 + r * 13.6; if (cx > x1 - 7) continue;
       board += `<polygon points="${[0, 1, 2, 3, 4, 5].map(k => { const a = Math.PI / 180 * (60 * k - 90); return (cx + 7.2 * Math.cos(a)).toFixed(1) + ',' + (cy + 7.2 * Math.sin(a)).toFixed(1); }).join(' ')}" fill="#111a33" stroke="#22305a" stroke-width="1"/>`;
     }
-    board += [['A', 72, 98], ['B', 140, 106], ['C', 208, 98], ['D', 72, 196], ['E', 140, 190], ['F', 208, 186]].map(([t, x, y]) => htText(x, y, t, '#4a5a8a', 14)).join('')
-      + `<line x1="${x0 + 18}" y1="141" x2="${x1 - 18}" y2="141" stroke="#7cf9ff" stroke-width="2" stroke-dasharray="2 5"/>` + htText(x0 + 11, 145, '入', '#ff4dff', 11) + htText(x1 - 11, 145, '出', '#fff', 11);
+    board += [['D', 72, 200], ['E', 140, 204], ['F', 208, 200]].map(([t, x, y]) => htText(x, y, t, '#4a5a8a', 14)).join('')
+      + `<line x1="${x0 + 18}" y1="172" x2="${x1 - 18}" y2="172" stroke="#7cf9ff" stroke-width="2" stroke-dasharray="2 5"/>` + htText(x0 + 11, 176, '入', '#ff4dff', 11) + htText(x1 - 11, 176, '出', '#fff', 11);
+    // ⑦ タブの中身：盤の上の端から、画面の幅いっぱいに重なって出る
+    const drawer = rr(x0, 52, x1 - x0, 102, '#0b1124', '#3a4d85', 4) + rr(x0 + 6, 58, x1 - x0 - 12, 90, '#0a0f22', '#2b3a66', 5) + htText(x0 + 12, 69, '手札', '#cfd8ff', 8, 'start')
+      + [0, 1].map(r => [0, 1, 2].map(c => rr(x0 + 12 + c * 70, 74 + r * 34, 64, 28, '#141d38', '#4d6bb3', 4)).join('')).join('');
     const guide = rr(x0, 228, x1 - x0, 30, '#141d38', '#4d6bb3') + htText(x0 + 8, 241, 'あなたの番', '#7cf9ff', 10, 'start') + htText(x0 + 8, 253, '使える時間：あと8', '#8a94b4', 8, 'start')
       + htText(x0, 272, '次のWAVE 3：普通6 速い2', '#cfd8ff', 8, 'start');
-    // 右端のタブ（開いた形）と、盤面に重なって出るタブの中身（#204）
-    const vt = (x, y, t, col) => `<text x="${x}" y="${y}" fill="${col}" font-size="8" style="writing-mode:vertical-rl;text-orientation:upright;letter-spacing:1px">${t}</text>`;
-    const tw = [['手札', 26], ['会社一覧', 44], ...(POWERS ? [['会社の能力一覧', 70]] : [])]; let ty = 54;
-    const tabs = tw.map(([t, h], i) => { const r = rr(100, ty, 18, h, i ? '#0f1730' : '#1b2a55', i ? '#3a4d85' : '#7cf9ff', 4) + vt(109, ty + 5, t, i ? '#cfd8ff' : '#fff'); ty += h + 4; return r; }).join('')
-      + rr(118, 54, x1 - 118, 162, '#0b1124', '#3a4d85', 4)
-      + rr(124, 60, x1 - 130, 72, '#0a0f22', '#2b3a66', 5) + htText(130, 71, '手札', '#cfd8ff', 8, 'start') + [0, 1, 2].map(c => rr(130 + c * 38, 76, 34, 22, '#141d38', '#4d6bb3', 4)).join('') + [0, 1].map(c => rr(130 + c * 38, 103, 34, 22, '#141d38', '#4d6bb3', 4)).join('')
-      + rr(124, 138, x1 - 130, 72, '#0a0f22', '#2b3a66', 5) + htText(130, 149, '場札', '#cfd8ff', 8, 'start') + [0, 1, 2].map(c => rr(130 + c * 38, 154, 34, 22, '#141d38', '#4d6bb3', 4)).join('') + [0, 1].map(c => rr(130 + c * 38, 181, 34, 22, '#141d38', '#4d6bb3', 4)).join('');
-    const pc = [['ネオン', COMPANIES[0].color, '120', 1], ['ピクセル', COMPANIES[1].color, '200', 0], ['シナプス', COMPANIES[2].color, '260', 1], ['クオーク', COMPANIES[3].color, '300', 0],
-      ['ベクター', COMPANIES[4].color, '300', 0], ['オメガ', COMPANIES[5].color, '400', 0], ['ヘリオス', COMPANIES[6].color, '400', 0], ['投資信託', CENTRAL_CO.color, '180', 1]];
-    const prices = pc.map(([t, col, v, on], i) => { const x = x0 + (i % 4) * 57, y = 318 + Math.floor(i / 4) * 15; return `<g opacity="${on ? 1 : .4}">` + rr(x, y, 54, 13, '#0f1730', '#0f1730', 3) + `<rect x="${x + 3}" y="${y + 3.5}" width="5" height="6" fill="${col}"/>` + htText(x + 10, y + 9.5, t, '#cfd8ff', 7, 'start') + htText(x + 52, y + 9.5, v, '#ffe066', 7, 'end') + '</g>'; }).join('');
-    const chips = [['C1', '#7cf9ff', 32, 18], ['あなた', '#ffffff', 52, 30], ['C2', '#ff9a3c', 84, 18]].map(([t, col, x, w]) => rr(x, 293, w, 14, col, col, 7) + htText(x + w / 2, 303, t, '#0a0f22', 7)).join('');
-    const five = htText(x0, 288, '時間トラック', '#cfd8ff', 8, 'start') + rr(x0, 291, x1 - x0, 18, '#0f1730', '#22305a', 4) + chips + `<line x1="214" y1="289" x2="214" y2="311" stroke="#ff4dff" stroke-width="2"/>`;
-    return ['画面の見かた', htSvg(260, 352, top + board + guide + five + prices + tabs + num(31, '①') + num(141, '②') + num(250, '③') + num(304, '④') + num(333, '⑤') + htText(90, 76, '⑥', '#ffe066', 14) + htText(185, 48, '⑦', '#ffe066', 14))
-    + htTable(['', '場所', '説明'], [['①', '<span style="white-space:nowrap">画面の上部</span>', '次に来るWAVEが何回目かが出ます。考える時間に制限があるルールでは、残りの秒数も出ます。ライフ（♥）と、あなたの所持金も出ます。'],
-      ['②', '盤面', 'タワーを建てる場所です。A〜Fは、エリアの名前です。'], ['③', '案内', '今だれの番かが出ます。あなたの番のときは、今できることと、使える時間も出ます。いちばん下の行には、次のWAVEで来るウイルスの数が出ます。'], ['④', '時間トラック', 'プレイヤーのコマが並びます。いちばん左のコマのプレイヤーが、次に行動します。'], ['⑤', '株価', '会社ごとの株価と、投資信託の価値が出ます。いま盤面にタイルがない会社の株価は、暗く表示されます。'], ['⑥', 'タブ', '画面の右端にあります。タブを押すと、⑦が開いて、押したタブの中身が出ます。同じタブをもう一度押すと、⑦が閉じます。'], ['⑦', 'タブの中身', '狭い画面では、盤面の上に重なって出ます。']])
-    + htTable(['<span style="white-space:nowrap">⑥のタブ</span>', '⑦に出る中身'], [['<b>［手札］</b>', '上の「手札」の枠に、あなたが持っているタイルと株券が、下の「場札」の枠に、場に並んだ株券が出ます。'], ['<b>［会社一覧］</b>', '会社ごとに、タイルの数・タワーが倒したウイルスの数・場札と山札に残っている株券の枚数・プレイヤーそれぞれが公開した株券の枚数が出ます。◎は筆頭、○は次点です。'], ...(POWERS ? [['<b>［会社の能力一覧］</b>', '会社に能力があるルールのときだけ出るタブです。会社ごとに、能力の名前と説明が並びます。']] : [])])
-    + `<p>あなたの番が来たときと、あなたが株券を得るときは、⑦が自動で開いて、［手札］の中身が出ます。あなたの番が終わったときと、あなたが株券を得たあとは、⑦が自動で閉じます。</p>`
-    + `<p>手札のタイルを押すと、そのタイルを置ける盤面のマスが光ります。スマホなどの狭い画面では、タイルを押したときに⑦が閉じます。</p>`
-    + `<p>あなたの番には、手札のタイル・場札の株券・［置く］など次に操作する場所のまわりが水色に光ります。</p>`
+    const chips = [['C1', '#7cf9ff', 32, 18], ['あなた', '#ffffff', 52, 30], ['C2', '#ff9a3c', 84, 18]].map(([t, col, x, w]) => rr(x, 282, w, 14, col, col, 7) + htText(x + w / 2, 292, t, '#0a0f22', 7)).join('');
+    const four = rr(x0, 280, x1 - x0, 18, '#0f1730', '#22305a', 4) + chips + `<line x1="214" y1="278" x2="214" y2="300" stroke="#ff4dff" stroke-width="2"/>`;
+    // ⑤ 会社の表：1社1行。公開した株券は、プレイヤーの色の丸に頭文字の列
+    const pl = [['あ', '#ffffff'], ['C1', '#7cf9ff'], ['C2', '#ff9a3c']], px = [202, 222, 242], cx5 = [[x0 + 2, 'start'], [x0 + 44, 'start'], [118, 'end'], [142, 'end'], [164, 'end'], [184, 'end']];
+    const rows = [['ネオン', COMPANIES[0].color, '★', '3', '12', '120', '20', ['◎2', '', '1'], 1], ['シナプス', COMPANIES[2].color, '★★', '4', '20', '260', '18', ['1', '◎3', ''], 1],
+      ['クオーク', COMPANIES[3].color, '★★', '-', '-', '200', '21', ['', '', '1'], 0], ['投資信託', CENTRAL_CO.color, '', '-', '-', '180', '12', ['1', '', ''], 1]];
+    const five = ['会社', '★', 'タイル', '倒した', '株価', '残り'].map((t, i) => htText(cx5[i][0], 318, t, '#9fb0dd', 6.5, cx5[i][1])).join('') + htText(222, 310, '公開した株券', '#9fb0dd', 6.5)
+      + pl.map(([t, col], i) => `<circle cx="${px[i]}" cy="319" r="5.5" fill="${col}"/>` + htText(px[i], 321.5, t, '#0a0f22', t.length > 1 ? 4.5 : 6)).join('') + `<line x1="${x0}" y1="326" x2="${x1}" y2="326" stroke="#22305a" stroke-width="1"/>`
+      + rows.map(([n, col, st, ti, ki, pr, lf, sh, on], r) => { const y = 336 + r * 11;
+        return `<g opacity="${on ? 1 : .4}"><rect x="${x0 + 2}" y="${y - 5.5}" width="5" height="5" fill="${col}"/>` + htText(x0 + 9, y, n, '#cfd8ff', 6.5, 'start') + htText(cx5[1][0], y, st, '#ffe066', 6.5, 'start')
+          + [ti, ki, pr, lf].map((v, i) => htText(cx5[i + 2][0], y, v, i === 2 ? '#ffe066' : '#cfd8ff', 6.5, 'end')).join('') + sh.map((v, i) => htText(px[i], y, v, pl[i][1], 6.5)).join('')
+          + `<line x1="${x0}" y1="${y + 3}" x2="${x1}" y2="${y + 3}" stroke="#1c284a" stroke-width=".8"/></g>`; }).join('');
+    return ['画面の見かた', htSvg(260, 382, top + board + drawer + guide + four + five + num(31, '①') + num(196, '②') + num(250, '③') + num(293, '④') + num(340, '⑤') + htText(156, 44, '⑥', '#ffe066', 14) + num(104, '⑦'))
+    + htTable(['', '場所', '説明'], [['①', '<span style="white-space:nowrap">画面の上部</span>', '次に来るWAVEが何回目かと、ライフと、あなたの所持金が出ます。考える時間に制限があるルールでは、あなたの残りの秒数も出ます。残りの秒数は、あなたの番の間、実際に過ぎた時間の分だけ減ります。次のWAVEまでに使える時間とは別のものです。右上の［一時停止］などのボタンは、あとのページで説明します。'],
+      ['②', '盤面', 'タイルを置いて、タワーを建てる場所です。盤面は、A〜Fのエリアに分かれています。'], ['③', '案内', '今だれの番かが出ます。あなたの番のときは、今できることと、あなたが次のWAVEまでに使える残りの時間も出ます。いちばん下の行は、次のWAVEで来るウイルスの数です。'], ['④', '時間トラック', 'プレイヤーのコマが並びます。いちばん左のコマのプレイヤーが、次に行動します。'],
+      ['⑤', '会社の表', '会社ごとに、★の数・タイルの数・タワーが倒したウイルスの数・株価・場札と山札に残っている株券の枚数が出ます。★は、会社ごとに1個から3個付いています。★2個の会社の株価には100が、★3個の会社の株価には200が足されます。右の列には、プレイヤーそれぞれが公開した株券の枚数が出ます。列の上の丸には、プレイヤーの色と、名前の頭文字が付いています。◎は筆頭、○は次点です。いま盤面にタイルがない会社は、暗く表示されます。いちばん下の投資信託の行では、株価の列に基準価額が出ます。投資信託と基準価額は、あとのページで説明します。'],
+      ['⑥', 'タブ', '画面上部の2段目で、所持金の右にあります。タブを押すと、⑦が出ます。同じタブをもう一度押すと、⑦が消えます。'], ['⑦', 'タブの中身', '狭い画面では、盤面の上に重なって出ます。']])
+    + htTable(['<span style="white-space:nowrap">⑥のタブ</span>', '⑦に出る中身'], [['<b>［手札］</b>', '上の「手札」の枠に、あなたが持っているタイルと株券が出ます。下の「場札」の枠には、場に並んだ株券が出ます。'], ['<b>［リファレンス］</b>', `${POWERS ? '会社ごとの能力と、' : ''}タワーの種類ごとの射程・はたらき・タイルを置くのに使う時間が出ます。`]])
+    + `<p>あなたの番が来たときと、あなたが株券を得るときは、［手札］の中身が自動で出ます。あなたの番が終わったときと、あなたが株券を得て、投資信託に替えるかどうかなどを選び終えたときは、⑦が自動で消えます。</p>`
+    + `<p>手札のタイルを押すと、押したタイルを置ける盤面のマスが光ります。光ったマスを押すと、手札のうち、選んだマスに置けるタイルが、盤面のメニューに並びます。メニューで押したタイルが、選んだマスに置かれます。スマホなどの狭い画面では、タイルを押したときに⑦が消えて、盤面が見えるようになります。</p>`
+    + `<p>あなたの番には、手札のタイル・場札の株券など、次に押すもののまわりが水色に光ります。</p>`
     + `<p class="note">パソコンなどの広い画面では、④と⑤が盤面の右に並び、⑦は⑤の下に出ます。</p>`]; },
   () => ['あなたの番にやること', `<p>あなたの番が来たら、行動を1つ選びます。行動は、次の3つと、手札を入れ替える行動です。</p>`
     + htTable(['行動', '使うもの', '行動で起きること'], [['<b>タイルを置く</b>', '時間', '置いたマスにタワーが建ちます。あなたは株券を1枚得ます。'], ['<b>タワーを強化する</b>', '時間', '強化したタワーの射程と威力が上がります。あなたは株券を1枚得ます。'], ['<b>株券を公開する</b>', 'お金と時間', '公開した株券が、あなたの持ち株になります。']])
@@ -3785,8 +3804,8 @@ const HOWTO = [
       + `<p>2つの会社のタイルの枚数が同じときは、タイルを置いてつなげたプレイヤーが、どちらの会社が吸収するかを選びます。</p>`
       + `<p>タイルが${SAFE}枚以上ある会社は、吸収されません。${SAFE}枚以上の会社どうしをつなげる置き方は、できません。</p>`]; },
   () => ['ゲームの終わり', `<p>${WAVES}回目のWAVEが終わったとき、ライフが1以上残っていれば、街を守りきったことになり、ゲームが終わります。所持金に、次の順でお金が入ります。</p>`
-    + `<ol style="padding-left:20px;font-size:13px;line-height:1.6"><li>盤にある会社ごとに、筆頭が株価の10倍を、次点が株価の5倍をもらいます。</li><li>全員が、公開している株券をすべて売ります。1枚につき、ゲームが終わったときの株価と同じ額をもらいます。</li><li>投資信託を持っているプレイヤーは、1口につき、ゲームが終わったときの投資信託の価値と同じ額をもらいます。投資信託は、あとのページで説明します。</li>${DIVIDEND_WAVES.length && DIV_BANK ? '<li>預かりが、所持金に足されます。</li>' : ''}</ol>`
-    + `<p class="note">例：株価800の会社の株券を3枚公開していて筆頭だったときは、8000と、株券を売った2400をもらいます。</p>`
+    + `<ol style="padding-left:20px;font-size:13px;line-height:1.6"><li>盤面にタイルがある会社ごとに、筆頭が株価の10倍を、次点が株価の5倍をもらいます。</li><li>全員が、公開している株券を、ゲームが終わったときの株価ですべて売ります。</li><li>投資信託を持っているプレイヤーは、1口につき、ゲームが終わったときの基準価額と同じ額をもらいます。</li>${DIVIDEND_WAVES.length && DIV_BANK ? '<li>プレイヤーごとに、預かりが所持金に足されます。</li>' : ''}</ol>`
+    + `<p class="note">例：株価800の会社の株券を3枚公開している筆頭のプレイヤーは、筆頭として8000を、株券を売って2400をもらいます。</p>`
     + `<p>所持金がいちばん多いプレイヤーが勝ちます。所持金が同じプレイヤーは、同じ順位です。</p>`],
   () => ['タワーの種類と強化', htTable(['タワー', '時間', 'はたらき'], Object.keys(TYPES).map(k => [`<span style="white-space:nowrap"><img src="${iconUrl(k)}" alt="" style="width:18px;height:18px;vertical-align:-4px;background:#16213d;border-radius:4px"> <b>${TYPES[k].name}</b></span>`, normalTime(k), TYPE_MID[k]]))
     + `<p>表の「時間」は、そのタワーのタイルを置くときに使う時間です。${CELL_EXTRA ? `印のマスに置くときは、これより${CELL_EXTRA}少なくなります。` : ''}</p>`
@@ -3795,8 +3814,8 @@ const HOWTO = [
   () => POWERS ? ['会社の能力', `<p>会社には、それぞれ<b>能力</b>があります。能力は、その会社のすべてのタワーに効きます。</p>`
     + htTable(['会社', '能力'], COMPANIES.map((c, i) => [`<span class="sw" style="background:${c.color}"></span><b>${c.name}</b> ${'★'.repeat(c.tier + 1)}`, POWER_HELP[i]]))
     + `<p>会社の名前の横には、★が1個から3個付いています。株価は、倒したウイルスの数で決まる額に、★2個の会社は100、★3個の会社は200を足した額になります。</p>`] : null,
-  () => ['投資信託', `<p>株券を得たあと、手札の株券1枚と引き換えに、<b>投資信託</b>を1口もらえます。</p>`
-    + htTable(['', '投資信託の決まり'], [['もらうときのお金', 'お金はかかりません。'], ['もらうときの時間', XTIME ? `時間を${XTIME}使います。` : '時間はかかりません。'], ['公開', 'もらったときから、公開した状態になっています。'], ['1口の価値', '盤にある会社の株価の加重平均です。公開されている株券の枚数が多い会社ほど、大きく数えます。'], ['筆頭と次点', '投資信託には、筆頭も次点もいません。'], ['ゲームが終わったとき', '1口につき、そのときの価値と同じ額のお金をもらえます。'], ['口数', `全員で合わせて${CENTRAL_CARDS}口あります。`]])
+  () => ['投資信託', `<p>プレイヤーは、株券を得たあと、手札の株券1枚を、<b>投資信託</b>1口に替えられます。</p>`
+    + htTable(['', '投資信託の決まり'], [...(XTIME ? [['替えるときのお金', 'お金はかかりません。'], ['替えるときの時間', `時間を${XTIME}使います。`]] : [['替えるとき', 'お金も時間もかかりません。']]), ['公開', '投資信託は、替えたときから公開されています。'], ['基準価額', '1口あたりの額で、盤面にタイルがある会社の株価の平均です。ただし、公開されている株券が多い会社の株価ほど、平均に大きく響きます。'], ['筆頭と次点', '投資信託には、筆頭も次点もいません。'], ['ゲームが終わったとき', '投資信託を持っているプレイヤーは、1口につき、基準価額と同じ額をもらえます。'], ['口数', `全員で合わせて${CENTRAL_CARDS}口あります。`]])
     + `<p>投資信託は、公開できる見込みのない株券を、お金に換えたいときに使います。</p>`],
   () => ['手札を入れ替える', `<p>あなたの番に、時間を使って、次の${CELL_EXTRA ? 3 : 2}つをすることができます。</p>`
     + htTable(['できること', '内容'], [['<b>タイルを1枚引き直す</b>', '手札のタイルを1枚選んで山に戻し、新しいタイルを1枚引きます。'],
