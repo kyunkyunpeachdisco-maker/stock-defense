@@ -140,10 +140,18 @@
   .grp.hide { display:none; }
   #side { position:fixed; left:0; right:0; top:60px; z-index:7; display:none; max-width:560px; margin:0 auto; }   /* タブレットの幅でも、盤より広げすぎない */
   #side.open { display:block; }
-  @media (min-width:960px) { #side { left:auto; width:460px; margin:0; } }
+  @media (min-width:960px) { #side { right:auto; margin:0; } }
   #stabs { order:5; margin-left:auto; display:flex; gap:4px; }
-  .stab { white-space:nowrap; padding:3px 10px; margin:0; font:inherit; font-size:13px; line-height:1.4; background:#0f1730; color:#cfd8ff; border:1px solid #3a4d85; border-radius:8px; cursor:pointer; }
-  .stab.on { background:#24407a; border-color:#7cf9ff; color:#fff; }
+  /* #211：上の帯のタブは、ライフや所持金の表示に見えないよう、面のあるボタンにする（上のボタンの列と同じ考え）。開くかどうかを▾▴で示す */
+  .stab { white-space:nowrap; padding:4px 9px 4px 11px; margin:0; font:inherit; font-size:13px; font-weight:bold; line-height:1.4; background:linear-gradient(#25376a, #1a2850); color:#e6ecff; border:1.5px solid #5d7cc9; border-radius:8px; cursor:pointer; box-shadow:0 2px 0 #0a1124, inset 0 1px 0 rgba(255,255,255,.12); }
+  .stab::after { content:'▾'; margin-left:4px; font-size:11px; color:#9fb4ee; }
+  .stab.on { background:linear-gradient(#2f5aa8, #24407a); border-color:#7cf9ff; color:#fff; box-shadow:0 0 0 1px #7cf9ff55, 0 2px 0 #0a1124; }
+  .stab.on::after { content:'▴'; color:#7cf9ff; }
+  /* 手札に新しいタイルや株券が入って、まだ開いて見ていないとき */
+  .stab.new { border-color:#ffe066; color:#fff; animation:stabNew 1.1s ease-in-out infinite; }
+  .stab.new::after { color:#ffe066; }
+  @keyframes stabNew { 0%, 100% { box-shadow:0 0 0 0 #ffe06600, 0 2px 0 #0a1124; } 50% { box-shadow:0 0 10px 2px #ffe066aa, 0 2px 0 #0a1124; } }
+  @media (prefers-reduced-motion:reduce) { .stab.new { animation:none; box-shadow:0 0 8px 1px #ffe066aa; } }
   #tabBody { overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0b1124f5; border:1px solid #3a4d85; border-radius:0 0 8px 8px; padding:8px 10px; box-shadow:0 6px 18px rgba(0,0,0,.6); }
   body.pre #side, body.replay #side, body.pre #stabs, body.replay #stabs, body.ttl #stabs { display:none; }
   /* 会社の表（ベース。#208）：1社1行。公開した株券は、プレイヤーごとの列（見出しは、その人の色の丸に頭文字） */
@@ -1543,7 +1551,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.119'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.120'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -3467,7 +3475,16 @@ function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); render
 // 自分の番が来たとき・株券を得るとき（場札の枠は手札の中）・株券を替える・捨てるときは、手札を自然に開く。自分の番が終わったら、手札は自然に閉じる
 // 引き出しが盤に重なる画面（スマホ）では、タイルを選ぶと閉じて、盤の置ける所が見えるようにする
 const MOBILE = window.matchMedia('(max-width:680px)');
-let tab = 'hand', lastActor = null, lastPick = {};
+let tab = 'hand', lastActor = null, lastPick = {}, seenHand = null, seenFor = null;
+// 手札の中身（タイルと株券）を、比べられる形にする。開いて見たときの中身と比べて、増えたものがあれば［手札］を光らせる（#211）
+const handKeys = () => [...me().hand.map(t => 't' + JSON.stringify(t)), ...me().cards.map(c => 'c' + c)];
+function markNewHand() {
+  const b = document.querySelector('#stabs [data-tab="hand"]'); if (!b || !G.started || !me()) return;
+  if (seenFor !== G.startedAt) { seenFor = G.startedAt; seenHand = null; }   // 新しい対局では、配られた手札は光らせない
+  const ks = handKeys(); if (tab === 'hand' || seenHand === null) seenHand = ks;
+  const left = [...seenHand], fresh = ks.some(k => { const i = left.indexOf(k); if (i < 0) return true; left.splice(i, 1); return false; });
+  b.classList.toggle('new', fresh && tab !== 'hand');
+}
 function renderLayout() {
   const pickStock = !!(G.taking && G.taking.p === me()), pickHand = !!((G.exchanging && G.exchanging.p === me()) || (G.discarding && G.discarding.p === me()));
   if (G.actor === me() && lastActor !== me()) tab = 'hand';
@@ -3479,14 +3496,16 @@ function renderLayout() {
   document.querySelectorAll('#stabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
   [['gHand', 'hand'], ['gPw', 'pw']].forEach(([id, t]) => document.getElementById(id).classList.toggle('hide', tab !== t));
   document.getElementById('side').classList.toggle('open', !!tab);
+  markNewHand();
   if (innerWidth < 960 && G.started && !document.body.classList.contains('replay') && Math.abs(BASE_H() - baseH) > 6) { resize(); G.boardDirty = true; }
   placeSide();
 }
-// 引き出しの位置：スマホは盤の上の端から、PC は会社の表の下から。下は画面の下の端まで（中身が多いときは、引き出しの中でスクロール）
+// 引き出しの位置：スマホは盤の上の端から、PC は会社の表の下から（右の列と同じ左の端・同じ幅。#213）。下は画面の下の端まで（中身が多いときは、引き出しの中でスクロール）
 function placeSide() {
   const sd = document.getElementById('side'), wide = innerWidth >= 960;
   const top = Math.max(4, Math.round(wide ? document.getElementById('gPrice').getBoundingClientRect().bottom + 8 : document.getElementById('cvBox').getBoundingClientRect().top));
   sd.style.top = top + 'px'; document.getElementById('tabBody').style.maxHeight = (innerHeight - top - 6) + 'px';
+  if (wide) { const c = document.getElementById('colR').getBoundingClientRect(); sd.style.left = Math.round(c.left) + 'px'; sd.style.width = Math.round(c.width) + 'px'; } else sd.style.left = sd.style.width = '';
   fitNames();
 }
 // タイルの名前が枠に入りきらないときは、入るまで字を小さくする（375幅で「ファイアウォール」の終わりが切れていた。#206）
@@ -3803,10 +3822,12 @@ const HOWTO = [
       + `<p>吸収された会社の株券でも、公開していない株券は、手札に残ります。同じ会社がまた盤にできたら、手札の株券を公開できます。</p>`
       + `<p>2つの会社のタイルの枚数が同じときは、タイルを置いてつなげたプレイヤーが、どちらの会社が吸収するかを選びます。</p>`
       + `<p>タイルが${SAFE}枚以上ある会社は、吸収されません。${SAFE}枚以上の会社どうしをつなげる置き方は、できません。</p>`]; },
-  () => ['ゲームの終わり', `<p>${WAVES}回目のWAVEが終わったとき、ライフが1以上残っていれば、街を守りきったことになり、ゲームが終わります。所持金に、次の順でお金が入ります。</p>`
-    + `<ol style="padding-left:20px;font-size:13px;line-height:1.6"><li>盤面にタイルがある会社ごとに、筆頭が株価の10倍を、次点が株価の5倍をもらいます。</li><li>全員が、公開している株券を、ゲームが終わったときの株価ですべて売ります。</li><li>投資信託を持っているプレイヤーは、1口につき、ゲームが終わったときの基準価額と同じ額をもらいます。</li>${DIVIDEND_WAVES.length && DIV_BANK ? '<li>プレイヤーごとに、預かりが所持金に足されます。</li>' : ''}</ol>`
+  () => ['ゲームの終わり', `<p>${WAVES}回目のWAVEが終わったときに、ライフが1以上残っていれば、街を守りきったことになり、ゲームが終わります。街を守りきったときは、次のお金が所持金に足されます。</p>`
+    + `<ol style="padding-left:20px;font-size:13px;line-height:1.6"><li>盤面にタイルがある会社ごとに、筆頭が株価の10倍を、次点が株価の5倍をもらいます。</li><li>全員が、盤面にタイルがある会社の、自分が公開している株券を、ゲームが終わったときの株価ですべて売ります。</li><li>投資信託を持っているプレイヤーは、1口につき、ゲームが終わったときの基準価額をもらいます。投資信託と基準価額は、あとのページで説明します。</li>${DIVIDEND_WAVES.length && DIV_BANK ? '<li>プレイヤーごとに、預かりが所持金に足されます。</li>' : ''}</ol>`
     + `<p class="note">例：株価800の会社の株券を3枚公開している筆頭のプレイヤーは、筆頭として8000を、株券を売って2400をもらいます。</p>`
-    + `<p>所持金がいちばん多いプレイヤーが勝ちます。所持金が同じプレイヤーは、同じ順位です。</p>`],
+    + `<p>手札に残っている株券と、盤面にタイルがない会社の株券は、お金になりません。</p>`
+    + `<p>所持金が多い順に、プレイヤーの順位が決まります。所持金が同じプレイヤーは、同じ順位です。1位のプレイヤーが勝ちです。</p>`
+    + `<p>途中でライフが0になったときは、全員の負けです。順位は付きません。</p>`],
   () => ['タワーの種類と強化', htTable(['タワー', '時間', 'はたらき'], Object.keys(TYPES).map(k => [`<span style="white-space:nowrap"><img src="${iconUrl(k)}" alt="" style="width:18px;height:18px;vertical-align:-4px;background:#16213d;border-radius:4px"> <b>${TYPES[k].name}</b></span>`, normalTime(k), TYPE_MID[k]]))
     + `<p>表の「時間」は、そのタワーのタイルを置くときに使う時間です。${CELL_EXTRA ? `印のマスに置くときは、これより${CELL_EXTRA}少なくなります。` : ''}</p>`
     + `<p>タワーを強化すると、そのタワーの射程と威力が上がります。強化は、1つのタワーに2回まですることができます。${TYPES.node.name}は強化できません。</p>`
@@ -3814,9 +3835,10 @@ const HOWTO = [
   () => POWERS ? ['会社の能力', `<p>会社には、それぞれ<b>能力</b>があります。能力は、その会社のすべてのタワーに効きます。</p>`
     + htTable(['会社', '能力'], COMPANIES.map((c, i) => [`<span class="sw" style="background:${c.color}"></span><b>${c.name}</b> ${'★'.repeat(c.tier + 1)}`, POWER_HELP[i]]))
     + `<p>会社の名前の横には、★が1個から3個付いています。株価は、倒したウイルスの数で決まる額に、★2個の会社は100、★3個の会社は200を足した額になります。</p>`] : null,
-  () => ['投資信託', `<p>プレイヤーは、株券を得たあと、手札の株券1枚を、<b>投資信託</b>1口に替えられます。</p>`
-    + htTable(['', '投資信託の決まり'], [...(XTIME ? [['替えるときのお金', 'お金はかかりません。'], ['替えるときの時間', `時間を${XTIME}使います。`]] : [['替えるとき', 'お金も時間もかかりません。']]), ['公開', '投資信託は、替えたときから公開されています。'], ['基準価額', '1口あたりの額で、盤面にタイルがある会社の株価の平均です。ただし、公開されている株券が多い会社の株価ほど、平均に大きく響きます。'], ['筆頭と次点', '投資信託には、筆頭も次点もいません。'], ['ゲームが終わったとき', '投資信託を持っているプレイヤーは、1口につき、基準価額と同じ額をもらえます。'], ['口数', `全員で合わせて${CENTRAL_CARDS}口あります。`]])
-    + `<p>投資信託は、公開できる見込みのない株券を、お金に換えたいときに使います。</p>`],
+  () => ['投資信託', `<p>プレイヤーは、株券を得たときに、手札の株券のうちどれか1枚を、<b>投資信託</b>1口に替えられます。</p>`
+    + htTable(['', '投資信託の決まり'], [...(XTIME ? [['株券を替えるときのお金', 'お金はかかりません。'], ['株券を替えるときの時間', `時間を${XTIME}使います。`]] : [['株券を替えるとき', 'お金も時間もかかりません。']]), ['公開', '投資信託は、株券を替えたときから公開されています。'], ['基準価額', '1口あたりの額です。盤面にタイルがある会社の株価を、会社ごとの公開されている株券の枚数で重みを付けて平均し、100の単位に四捨五入した額です。公開されている株券が1枚もない会社の株価は、平均に入りません。どの会社の株券もまだ公開されていないときは、盤面にタイルがある会社の株価を、重みを付けずに平均します。投資信託の口数は、株券の枚数に入りません。'], ['いまの基準価額', '会社の表では、投資信託の行に、株価として出ます。株券を投資信託に替える場面にも出ます。'], ['筆頭と次点', '投資信託には、筆頭も次点もいません。'], ['ゲームが終わったとき', '投資信託を持っているプレイヤーは、1口につき、ゲームが終わったときの基準価額をもらいます。'], ['口数', `投資信託は、全員で合わせて${CENTRAL_CARDS}口までです。`]])
+    + `<p class="note">基準価額の例：株価600の会社の株券が全員で合わせて3枚、株価300の会社の株券が1枚公開されているときは、（600×3＋300×1）÷（3＋1）＝525です。これを四捨五入して、基準価額は500になります。</p>`
+    + `<p>公開できる見込みのない株券も、投資信託に替えておけば、ゲームが終わったときにお金になります。</p>`],
   () => ['手札を入れ替える', `<p>あなたの番に、時間を使って、次の${CELL_EXTRA ? 3 : 2}つをすることができます。</p>`
     + htTable(['できること', '内容'], [['<b>タイルを1枚引き直す</b>', '手札のタイルを1枚選んで山に戻し、新しいタイルを1枚引きます。'],
       ...(CELL_EXTRA ? [['<b>印が使えないタイルを入れ替える</b>', '印のマスが使えなくなったタイルを、全部まとめて山に戻し、同じ枚数のタイルを引きます。印のマスにもうタワーが建っているタイルなどが当てはまります。']] : []),
