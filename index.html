@@ -147,11 +147,11 @@
   .stab::after { content:'▾'; margin-left:4px; font-size:11px; color:#9fb4ee; }
   .stab.on { background:linear-gradient(#2f5aa8, #24407a); border-color:#7cf9ff; color:#fff; box-shadow:0 0 0 1px #7cf9ff55, 0 2px 0 #0a1124; }
   .stab.on::after { content:'▴'; color:#7cf9ff; }
-  /* 手札に新しいタイルや株券が入って、まだ開いて見ていないとき */
-  .stab.new { border-color:#ffe066; color:#fff; animation:stabNew 1.1s ease-in-out infinite; }
-  .stab.new::after { color:#ffe066; }
-  @keyframes stabNew { 0%, 100% { box-shadow:0 0 0 0 #ffe06600, 0 2px 0 #0a1124; } 50% { box-shadow:0 0 10px 2px #ffe066aa, 0 2px 0 #0a1124; } }
-  @media (prefers-reduced-motion:reduce) { .stab.new { animation:none; box-shadow:0 0 8px 1px #ffe066aa; } }
+  /* 自分の番で、手札が閉じているとき（#211） */
+  .stab.lit { border-color:#ffe066; color:#fff; animation:stabLit 1.1s ease-in-out infinite; }
+  .stab.lit::after { color:#ffe066; }
+  @keyframes stabLit { 0%, 100% { box-shadow:0 0 0 0 #ffe06600, 0 2px 0 #0a1124; } 50% { box-shadow:0 0 10px 2px #ffe066aa, 0 2px 0 #0a1124; } }
+  @media (prefers-reduced-motion:reduce) { .stab.lit { animation:none; box-shadow:0 0 8px 1px #ffe066aa; } }
   #tabBody { overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0b1124f5; border:1px solid #3a4d85; border-radius:0 0 8px 8px; padding:8px 10px; box-shadow:0 6px 18px rgba(0,0,0,.6); }
   body.pre #side, body.replay #side, body.pre #stabs, body.replay #stabs, body.ttl #stabs { display:none; }
   /* 会社の表（ベース。#208）：1社1行。公開した株券は、プレイヤーごとの列（見出しは、その人の色の丸に頭文字） */
@@ -1551,7 +1551,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.120'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.121'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -3475,15 +3475,14 @@ function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); render
 // 自分の番が来たとき・株券を得るとき（場札の枠は手札の中）・株券を替える・捨てるときは、手札を自然に開く。自分の番が終わったら、手札は自然に閉じる
 // 引き出しが盤に重なる画面（スマホ）では、タイルを選ぶと閉じて、盤の置ける所が見えるようにする
 const MOBILE = window.matchMedia('(max-width:680px)');
-let tab = 'hand', lastActor = null, lastPick = {}, seenHand = null, seenFor = null;
-// 手札の中身（タイルと株券）を、比べられる形にする。開いて見たときの中身と比べて、増えたものがあれば［手札］を光らせる（#211）
-const handKeys = () => [...me().hand.map(t => 't' + JSON.stringify(t)), ...me().cards.map(c => 'c' + c)];
-function markNewHand() {
-  const b = document.querySelector('#stabs [data-tab="hand"]'); if (!b || !G.started || !me()) return;
-  if (seenFor !== G.startedAt) { seenFor = G.startedAt; seenHand = null; }   // 新しい対局では、配られた手札は光らせない
-  const ks = handKeys(); if (tab === 'hand' || seenHand === null) seenHand = ks;
-  const left = [...seenHand], fresh = ks.some(k => { const i = left.indexOf(k); if (i < 0) return true; left.splice(i, 1); return false; });
-  b.classList.toggle('new', fresh && tab !== 'hand');
+let tab = 'hand', lastActor = null, lastPick = {};
+// 自分の番で、手札が閉じているあいだ、［手札］を光らせる（#211）。株券を得る・替える・捨てるのを待たれているときも同じ
+// 盤を見て選んでいるあいだ（置けるタイルを選んだ・盤のメニューを開いた・タワーを選んだ）は、光らせない
+function markHand() {
+  const b = document.querySelector('#stabs [data-tab="hand"]'); if (!b || !me()) return;
+  const asked = [G.taking, G.exchanging, G.discarding, G.swapping].some(x => x && x.p === me());
+  const sel = G.selected !== null ? me().hand[G.selected] : null, onBoard = !!(G.menu || G.upSel || sel && canPlace(sel).ok);
+  b.classList.toggle('lit', !!G.started && !G.over && !AUTO && !G.replay && tab !== 'hand' && (asked || G.actor === me() && !G.busy && !onBoard));
 }
 function renderLayout() {
   const pickStock = !!(G.taking && G.taking.p === me()), pickHand = !!((G.exchanging && G.exchanging.p === me()) || (G.discarding && G.discarding.p === me()));
@@ -3496,7 +3495,7 @@ function renderLayout() {
   document.querySelectorAll('#stabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
   [['gHand', 'hand'], ['gPw', 'pw']].forEach(([id, t]) => document.getElementById(id).classList.toggle('hide', tab !== t));
   document.getElementById('side').classList.toggle('open', !!tab);
-  markNewHand();
+  markHand();
   if (innerWidth < 960 && G.started && !document.body.classList.contains('replay') && Math.abs(BASE_H() - baseH) > 6) { resize(); G.boardDirty = true; }
   placeSide();
 }
