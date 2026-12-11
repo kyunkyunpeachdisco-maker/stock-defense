@@ -102,6 +102,8 @@
   #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:9; }
   #modal .box { background:var(--panel); border:1px solid #2c3d6b; border-radius:12px; padding:16px; max-width:92%; width:380px; }
   #modal h3 { margin:0 0 8px; font-size:17px; }
+  #modal .row.htNav { position:sticky; bottom:-16px; margin:10px -16px -16px; padding:8px 16px 16px; background:var(--panel); }
+  #mbox .htp { word-break:keep-all; overflow-wrap:anywhere; }
   #modal .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
   .note { font-size:12px; color:var(--dim); }
   /* 記録を文字で表示（#194）：番号のボタン、コピーのボタン（GitHub のコードの欄と同じく、欄の右上。押すと「コピーしました」に変わって戻る）、文字の欄 */
@@ -467,7 +469,7 @@ const ENEMY = {
   hard:   { name:'硬い', hp:2.6, speed:.7,  life:2, color:'#ff9a3c', r:.27 },
   swarm:  { name:'群れ', hp:.5,  speed:1.2, life:1, color:'#b6ff4d', r:.13 },
   healer: { name:'回復', hp:1.2, speed:.9,  life:1, color:'#6dff9a', r:.22 },
-  // ワーム（?worm=1、試し中）：進みながら、3マスごとに通り道のそばのタイルを1枚壊す
+  // ワーム（?worm=1、試し中）：進みながら、3マスごとに通り道のそばのタイルを1枚壊す（会社が分かれたり消えたりするタイルは壊さない。#220）
   worm:   { name:'ワーム', hp:1.4, speed:.8,  life:1, color:'#ff6bd6', r:.24 },
   big:    { name:'大きい', hp:11, speed:.55, life:3, color:'#ff4d6d', r:.38 },
 };
@@ -568,6 +570,7 @@ function exportRecord() {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
   a.download = `stock-defense-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  repoMsg(`記録をファイルに書き出しました<br><span class="note">${a.download}</span>`);   // 押しても何も起きないように見えていた（#143）
 }
 // 記録を文字で表示（#194）：ダウンロードできないブラウザ向け。書き出すファイルと同じ1行の文字を、REC_CHUNK 文字ずつに分けて画面に出す。
 // 1つめから順につなげると、書き出すファイルと同じ中身になる（番号など欄の外の文字は、コピーする中身に入れない）
@@ -689,7 +692,7 @@ const REPO_GUIDE = `# Stock Defenders／ウォール街の防衛者たちの対�
 - \`final\`：守りきったときの、最終決算の直前の様子。\`price\`（会社ごとの株価。添え字は会社の番号）、\`shares\`（人ごとの、会社ごとの公開した株の枚数）、\`cardsLeft\`（人ごとの手札の株券の枚数）、\`activeIds\`（残っていた会社）。負けたときは null
 - \`history\`：盤面のまとめの列。\`kind\` が "wave"（WAVE が終わるたび）か "end"（終わったとき）。ほかに \`wave\`、\`lives\`（ライフ）、\`centralLeft\`（残りの投資信託の口数）、
   - \`players[]\`：\`name\`、\`cpu\`、\`money\`（所持金）、\`bank\`（預かり）、\`shares\`（公開した株の枚数。会社の番号ごと、7 は投資信託）、\`cards\`（手札の株券。会社の番号の並び）、\`hand\`（手札のタイルの種類）
-  - \`cos[]\`：会社ごとに \`id\`、\`name\`、\`active\`、\`tiles\`（タイル数）、\`kills\`（倒したウイルス）、\`price\`（株価）
+  - \`cos[]\`：会社ごとに \`id\`、\`name\`、\`active\`、\`tiles\`（タイル数）、\`kills\`（倒したウイルスの数。2026年12月11日より後の版では、「硬い」は1体を2、「大きい」は1体を3と数える）、\`price\`（株価）
   - \`board\`：盤のタイル（v4 から）。1枚ずつ [x, y, 種類, 段階, 会社の番号]。会社に入っていないタイルの会社の番号は -1
   - \`avail\`：会社ごとの、残りの株券の枚数（場と山札と捨て札の合計。v4 から）。\`market\`：場に並んだ株券（会社の番号の並び。v4 から）
   - \`mi\`：このまとめを取ったときの \`moves\` の数。\`li\`：そのときの \`log\` の行数（どちらも v4 から。\`moves\` と \`log\` のどこまでが、このまとめより前かが分かる）
@@ -1172,6 +1175,14 @@ function removeTile(k, why) {
   const [cx, cy] = center(t.x, t.y); burst(cx, cy, '#ff6bd6', 30, 1.6); shock(cx, cy, 1.2);
   log(why);
 }
+// ワームが壊してよいタイルか：会社のタイルは、取り除いても会社が1つのまま2枚以上残るものだけ（一噛みで会社が分かれたり消えたりすると、被害が大きすぎる。#220）。会社に属していないタイルはいつでもよい
+function wormCanEat(k) {
+  const id = G.owner[k]; if (id === undefined) return true;
+  const left = Object.keys(G.owner).filter(x => x !== k && G.owner[x] === id); if (left.length < 2) return false;
+  const tiles = { ...G.tiles }; delete tiles[k];
+  const g = new Set(groupOf(...left[0].split(',').map(Number), tiles));   // つながりの数え方は removeTile と同じ
+  return left.every(x => g.has(x));
+}
 function removeAction(p, k) {
   const t = G.tiles[k]; spend(p, REMOVE_TIME);
   removeTile(k, `${p.name}：${label(t.x, t.y)} の${TYPES[t.type].name}を取り除いた（時間${REMOVE_TIME}）`);
@@ -1551,7 +1562,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.121'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.122'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2467,7 +2478,7 @@ function waveTick(dt) {
   }
   if (G.waveTimer <= 0) { G.wave++; G.lastSettle = null; if (CYCLE === 'start') newCycle(); G.spawnQueue = G.nextWave && G.nextWave.n === G.wave ? G.nextWave.list : makeWave(G.wave); G.spawnTimer = 0;
     if (G.wave < WAVES) G.nextWave = { n:G.wave + 1, list:makeWave(G.wave + 1) }; log(`WAVE ${G.wave} が来た（${G.spawnQueue.length}体）`);
-    announce(`WAVE ${G.wave}`, `ウイルス${G.spawnQueue.length}体` + (G.spawnQueue.includes('big') ? '。大きいのもいる' : ''));
+    announce(`WAVE ${G.wave}`, '', G.spawnQueue.reduce((o, t) => (o[t] = (o[t] || 0) + 1, o), {}));   // 内訳は、言葉ではなく敵の絵と数で出す（#226）
     for (const [x, y] of ENTRANCES) { shock(...center(x, y), 2); burst(...center(x, y), '#ff4dff', 30, 1.6); } sfx('wave'); shake(5); }
 }
 function enemyTick(dt) {
@@ -2504,7 +2515,7 @@ function enemyTick(dt) {
     if (e.type === 'worm' && e.cell !== e.lastCell) {
       e.lastCell = e.cell; e.steps = (e.steps || 0) + 1;
       if (e.steps % 3 === 0 && !(EXPAND && e.ate)) {
-        const [wx, wy] = e.cell.split(',').map(Number), adj = neighbors(wx, wy).map(([a, b]) => key(a, b)).filter(k => G.tiles[k]);
+        const [wx, wy] = e.cell.split(',').map(Number), adj = neighbors(wx, wy).map(([a, b]) => key(a, b)).filter(k => G.tiles[k] && wormCanEat(k));
         if (adj.length) { const k = adj[rnd(adj.length, RNG.move)], t = G.tiles[k]; G.stats.wormEat = (G.stats.wormEat || 0) + 1; removeTile(k, `ワームが ${label(t.x, t.y)} の${TYPES[t.type].name}を壊した`); e.ate = true; }
       }
     }
@@ -2570,7 +2581,7 @@ function towerTick(dt) {
         burst(e.x, e.y, ENEMY[e.type].color, e.type === 'big' ? 160 : 40, e.type === 'big' ? 3.2 : 1.8);
         G.beams.push({ ring:true, x:e.x, y:e.y, r:(e.type === 'big' ? 4 : 1.4) * S, color:ENEMY[e.type].color, life:.3 });
         shock(e.x, e.y, e.type === 'big' ? 2.5 : .5); sfx(e.type === 'big' ? 'bigkill' : 'kill', e.x); if (e.type === 'big') shake(14);
-        // 倒した数：とどめを刺したタワーの会社に入る。ファイアウォールで遅くなっている間に倒したら、
+        // 倒した数：その敵のライフの減らし方（ふつう1、硬い2、大きい3。#222）を、とどめを刺したタワーの会社に入れる。ファイアウォールで遅くなっている間に倒したら、
         // そのファイアウォールの会社と半分ずつ分ける（ユーザー。割合は Claude の案）。会社のないタイルの分はどこにも入らない
         { const k2 = e.lureBy ? 'luredKilled' : 'plainKilled'; G.stats[k2] = (G.stats[k2] || 0) + 1; const kt = G.stats.killType = G.stats.killType || {}; kt[e.type] = (kt[e.type] || 0) + 1; }
         // ハニーポットで寄せた敵なら、そのハニーポットの会社も等分に入る（Claude の案）
@@ -2591,7 +2602,7 @@ function towerTick(dt) {
         for (const [id, n] of shares) {
           kb[id ?? -1] = (kb[id ?? -1] || 0) + n;
           if (id === undefined) continue;
-          const co = G.cos[id], before = price(co); co.kills += n * (hasPower(id, 6) ? PW.fame : 1);
+          const co = G.cos[id], before = price(co); co.kills += n * ENEMY[e.type].life * (hasPower(id, 6) ? PW.fame : 1);
           if (price(co) > before) { const c = centroid(id) || [cx, cy]; floatText(c[0], c[1], `${co.name} 株価 ${price(co)}`, co.color); G.flash[id] = 1; shock(c[0], c[1], 1.5); sfx('price', c[0]); }
         }
       }
@@ -2822,7 +2833,8 @@ function hitSpark(x, y, color, n) {
 // 衝撃波：盤のマスが波打つ（GeoDefense の格子のゆがみ）
 function shock(x, y, power) { netFx('shock', [x / S, y / S, power]); G.shocks.push({ x, y, t:0, power }); if (G.shocks.length > 24) G.shocks.shift(); }
 function floatText(x, y, text, color) { netFx('text', [x / S, y / S, text, color]); G.texts.push({ x, y, text, color, life:1.6 }); }
-function announce(title, sub) { netFx('announce', [title, sub]); G.banner = { title, sub, life:2.4 }; }
+// foes：{ 敵の種類: 数 }。渡すと、sub の代わりに敵の絵と数を並べる
+function announce(title, sub, foes) { netFx('announce', foes ? [title, sub, foes] : [title, sub]); G.banner = { title, sub, foes, life:2.4 }; }
 function centroid(coId) {
   const ks = Object.keys(G.owner).filter(k => G.owner[k] === coId); if (!ks.length) return null;
   const pts = ks.map(k => center(...k.split(',').map(Number)));
@@ -2993,10 +3005,7 @@ function draw() {
   for (const e of G.enemies) {
     const def = ENEMY[e.type], r = def.r * S * 1.7;
     cx2.shadowColor = def.color; cx2.shadowBlur = 14; cx2.strokeStyle = def.color; cx2.lineWidth = 2;
-    cx2.beginPath();
-    const sides = { normal:4, fast:3, hard:6, swarm:3, healer:8, big:6, worm:5 }[e.type], rot = performance.now() / 600 * (e.type === 'fast' ? 3 : 1);
-    for (let i = 0; i < sides; i++) { const a = rot + i / sides * Math.PI * 2; cx2[i ? 'lineTo' : 'moveTo'](e.x + r * Math.cos(a), e.y + r * Math.sin(a)); }
-    cx2.closePath(); cx2.stroke();
+    foePath(e.type, e.x, e.y, r); cx2.stroke();
     cx2.fillStyle = def.color; cx2.globalAlpha = .7; cx2.fillRect(e.x - r, e.y - r - 4, 2 * r * Math.max(0, e.hp / e.max), 2); cx2.globalAlpha = 1;
   }
   // 火花：速さの向きに伸びる線。色と明るさごとにまとめて、太い薄い線（光のにじみ）と細い明るい線を重ねる
@@ -3035,8 +3044,28 @@ function draw() {
     cx2.fillStyle = 'rgba(4,8,20,.55)'; cx2.fillRect(0, H / 2 - S * 2.2, W, S * 4.2);
     cx2.font = `900 ${S * 1.9 * sc}px sans-serif`; { const tw = cx2.measureText(b.title).width; if (tw > W * .92) cx2.font = `900 ${S * 1.9 * sc * W * .92 / tw}px sans-serif`; } cx2.fillStyle = '#fff'; cx2.shadowColor = '#7cf9ff'; cx2.shadowBlur = 24;
     cx2.fillText(b.title, W / 2, H / 2 - S * .5);
-    cx2.font = `bold ${S * .7}px sans-serif`; cx2.shadowBlur = 8; cx2.fillStyle = '#7cf9ff'; cx2.fillText(b.sub || '', W / 2, H / 2 + S * 1.2);
+    if (b.foes) drawFoes(b.foes, W, H / 2 + S * 1.15);
+    else { cx2.font = `bold ${S * .7}px sans-serif`; cx2.shadowBlur = 8; cx2.fillStyle = '#7cf9ff'; cx2.fillText(b.sub || '', W / 2, H / 2 + S * 1.2); }
     cx2.restore();
+  }
+}
+// 敵の形（種類ごとの角の数で、回っている）。盤の敵と、WAVE の告知の内訳で同じものを使う
+const FOE_SIDES = { normal:4, fast:3, hard:6, swarm:3, healer:8, big:6, worm:5 };
+function foePath(type, x, y, r) {
+  const sides = FOE_SIDES[type], rot = performance.now() / 600 * (type === 'fast' ? 3 : 1);
+  cx2.beginPath();
+  for (let i = 0; i < sides; i++) { const a = rot + i / sides * Math.PI * 2; cx2[i ? 'lineTo' : 'moveTo'](x + r * Math.cos(a), y + r * Math.sin(a)); }
+  cx2.closePath();
+}
+// WAVE の告知の内訳（#226）：敵の絵と「×数」を、横1列に真ん中ぞろえで並べる。幅に入らないときは、全体を縮める
+function drawFoes(foes, W, y) {
+  const list = Object.keys(ENEMY).filter(t => Object.hasOwn(foes, t) && foes[t] > 0).map(t => [t, '×' + Math.min(999, Math.floor(foes[t]))]); if (!list.length) return;
+  const lay = k => { cx2.font = `bold ${S * .85 * k}px sans-serif`; let x = 0; const o = list.map(([t, n]) => { const r = ENEMY[t].r * S * 1.9 * k, it = { t, n, r, x:x + r }; x += 2 * r + S * .22 * k; it.tx = x; x += cx2.measureText(n).width + S * .7 * k; return it; }); return { o, w:x - S * .7 * k }; };
+  let k = 1, L = lay(k); if (L.w > W * .94) { k = W * .94 / L.w; L = lay(k); }
+  const x0 = (W - L.w) / 2; cx2.textAlign = 'left';
+  for (const { t, n, r, x, tx } of L.o) {
+    cx2.shadowColor = cx2.strokeStyle = ENEMY[t].color; cx2.shadowBlur = 10; cx2.lineWidth = 2; foePath(t, x0 + x, y, r); cx2.stroke();
+    cx2.shadowColor = '#000'; cx2.shadowBlur = 4; cx2.fillStyle = '#fff'; cx2.fillText(n, x0 + tx, y);
   }
 }
 // 入口ごとの道（流れる点線用）
@@ -3351,10 +3380,15 @@ function renderMenu() {
       act(G.viewer || 0, { t:canPlace(t).spots.some(s2 => s2.x === m.x && s2.y === m.y) ? 'place' : 'waitplace', idx:i, at:[m.x, m.y] }); };
   });
   const up = el.querySelector('[data-up]'); if (up) up.onclick = () => { G.menu = null; G.upSel = null; act(G.viewer || 0, { t:'upgrade', k:key(m.x, m.y) }); };
-  // 押したマスのそば（上に入らなければ下）に出す
-  const [px, py] = center(m.x, m.y), w = el.offsetWidth, hh = el.offsetHeight, W = cv.clientWidth, H = cv.clientHeight;
-  el.style.left = Math.max(2, Math.min(W - w - 2, px - w / 2)) + 'px';
-  el.style.top = Math.max(2, py - S * 1.2 - hh > 2 ? py - S * 1.2 - hh : Math.min(H - hh - 2, py + S * 1.2)) + 'px';
+  // 押したマスのそばに出す。押したマスとまわりの6マスには重ねない（重なると、となりのマスを押したつもりでメニューを押してしまう。#143）
+  // 上に入れば上、入らなければ下（盤の下の案内などには重なってよい）、どちらも入らなければ右か左。どれも入らないときだけ、重なるのを許す
+  const [px, py] = center(m.x, m.y), w = el.offsetWidth, hh = el.offsetHeight, W = cv.clientWidth, H = innerHeight - cv.getBoundingClientRect().top - 4, gy = S * 2.6, gx = S * 2.7;
+  let left = Math.max(2, Math.min(W - w - 2, px - w / 2)), top;
+  if (py - gy - hh >= 2) top = py - gy - hh;
+  else if (py + gy + hh <= H) top = py + gy;
+  else if (px + gx + w <= W - 2 || px - gx - w >= 2) { left = px + gx + w <= W - 2 ? px + gx : px - gx - w; top = Math.max(2, Math.min(H - hh, py - hh / 2)); }
+  else top = Math.max(2, Math.min(H - hh, py + S * 1.2));
+  el.style.left = left + 'px'; el.style.top = top + 'px';
 }
 // 会社の表：タブの外に、いつも出す（#208）。1社1行で、会社・★・タイル・倒した・株価・残り・公開した株券（プレイヤーごとの列）。盤にない会社は暗く
 // リファレンスのタブ：会社の能力（会社の色で分ける）と、タワーの性能を並べる（ルールの情報なので、対局の情報と分ける。#199・#208）
@@ -3367,7 +3401,7 @@ function renderCos() {
   const hold = id => { const hs = ps.map(p => p.shares[id] || 0), top = Math.max(...hs), sec = hs.filter(c => c === top).length > 1 ? -1 : Math.max(0, ...hs.filter(c => c < top));
     return ps.map((p, i) => { const c = hs[i]; return `<td style="color:${p.color}">${c ? (c === top ? '◎' : c === sec ? '○' : '') + c : ''}</td>`; }).join(''); };
   let h = '<tr>' + th('会社', '暗く表示された会社は、いま盤面にタイルがありません', 'rowspan="2"') + th('★', '★2個の会社の株価には100が、★3個の会社の株価には200が足されます', 'rowspan="2" class="st"')
-    + th('タイル', '会社ごとのタイルの数。タイルが11枚以上の会社は、合併で吸収されません', 'rowspan="2"') + th('倒した', '会社ごとの、タワーが倒したウイルスの数。倒した数が多い会社ほど、株価が上がります。ある会社のタワーが倒したウイルスを、ほかの会社のタワーが遅くしたりハニーポットでおびき寄せたりしていたときは、倒した数が関わった会社で等分されます', 'rowspan="2"')
+    + th('タイル', '会社ごとのタイルの数。タイルが11枚以上の会社は、合併で吸収されません', 'rowspan="2"') + th('倒した', '会社ごとの、タワーが倒したウイルスの数。強いウイルスは2体分、3体分に数えられる種類もいます。倒した数が多い会社ほど、株価が上がります。ある会社のタワーが倒したウイルスを、ほかの会社のタワーが遅くしたりハニーポットでおびき寄せたりしていたときは、倒した数が関わった会社で等分されます', 'rowspan="2"')
     + th('株価', '株価は、株券を1枚公開するときに払う額です。筆頭と次点がもらうお金も、株券を売るときの額も、株価で決まります。株価のもとになるのは、会社のタワーが倒したウイルスの数です', 'rowspan="2"')
     + th('残り', '場札と山札に残っている、会社ごとの株券の枚数', 'rowspan="2"') + th('公開した株券', 'プレイヤーごとの、公開している株券の枚数。◎が筆頭、○が次点です', `colspan="${ps.length}" style="text-align:center"`) + '</tr><tr>'
     + ps.map(p => { const n = iniOf(p); return `<th class="pi" data-tip="${esc(p.name)}"><span class="ini${n.two ? ' two' : ''}" style="background:${p.color}">${esc(n.t)}</span></th>`; }).join('') + '</tr>';
@@ -3476,21 +3510,32 @@ function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); render
 // 引き出しが盤に重なる画面（スマホ）では、タイルを選ぶと閉じて、盤の置ける所が見えるようにする
 const MOBILE = window.matchMedia('(max-width:680px)');
 let tab = 'hand', lastActor = null, lastPick = {};
+// 自分の番が来てから手札を開くまでの間（#218）。すぐ開くと、直前の人の手や、WAVEの最後の火花が隠れて見えなかった
+// ふだんは本当の秒で数える。WAVE のあとは、火花と同じゲームの中の秒で数える（早送りなら、火花が速く終わるぶん早く開く）
+const HAND_WAIT = .7, HAND_WAIT_WAVE = 2;
+let handWait = null;   // { t:残りの秒, wave:WAVE のあとか, menu:番が来たときに開いていた盤のメニュー }。開くのを待っていないときは null
+function handWaitTick(real, dt) {
+  if (!handWait || (handWait.t -= handWait.wave ? dt : real) > 0) return;
+  const touched = G.menu && G.menu !== handWait.menu;   // 待つ間に盤を押してメニューを開いたときは、その上に手札を重ねない
+  handWait = null; if (!touched) tab = 'hand';
+  renderLayout();
+}
 // 自分の番で、手札が閉じているあいだ、［手札］を光らせる（#211）。株券を得る・替える・捨てるのを待たれているときも同じ
 // 盤を見て選んでいるあいだ（置けるタイルを選んだ・盤のメニューを開いた・タワーを選んだ）は、光らせない
 function markHand() {
   const b = document.querySelector('#stabs [data-tab="hand"]'); if (!b || !me()) return;
   const asked = [G.taking, G.exchanging, G.discarding, G.swapping].some(x => x && x.p === me());
   const sel = G.selected !== null ? me().hand[G.selected] : null, onBoard = !!(G.menu || G.upSel || sel && canPlace(sel).ok);
-  b.classList.toggle('lit', !!G.started && !G.over && !AUTO && !G.replay && tab !== 'hand' && (asked || G.actor === me() && !G.busy && !onBoard));
+  b.classList.toggle('lit', !!G.started && !G.over && !AUTO && !G.replay && tab !== 'hand' && (asked || G.actor === me() && !handWait && !G.busy && !onBoard));
 }
 function renderLayout() {
   const pickStock = !!(G.taking && G.taking.p === me()), pickHand = !!((G.exchanging && G.exchanging.p === me()) || (G.discarding && G.discarding.p === me()));
-  if (G.actor === me() && lastActor !== me()) tab = 'hand';
+  if (G.actor === me() && lastActor !== me() && tab !== 'hand') { const wave = !lastActor && G.wave > 0 && !!fxActive(); handWait = { t:wave ? HAND_WAIT_WAVE : HAND_WAIT, wave, menu:G.menu }; }   // 直前がだれの番でもなく、演出が残っている＝WAVE のあと
   if (G.actor !== me() && lastActor === me() && tab === 'hand' && !pickStock && !pickHand) tab = null;
   if (pickStock && !lastPick.s) tab = 'hand';
   if (pickHand && !lastPick.h) tab = 'hand';
   if (!pickStock && lastPick.s && G.actor !== me() && tab === 'hand') tab = null;
+  if (G.actor !== me() || G.over || tab === 'hand') handWait = null;
   lastActor = G.actor; lastPick = { s:pickStock, h:pickHand };
   document.querySelectorAll('#stabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
   [['gHand', 'hand'], ['gPw', 'pw']].forEach(([id, t]) => document.getElementById(id).classList.toggle('hide', tab !== t));
@@ -3523,7 +3568,7 @@ function fitNames() {
   ns.forEach(n => { if (!n.clientWidth) return; let s = parseFloat(getComputedStyle(n).fontSize); while (over(n) && s > 10) n.style.fontSize = (s -= .5) + 'px'; if (over(n)) { n.style.whiteSpace = 'normal'; n.style.wordBreak = 'break-all'; n.style.lineHeight = '1.15'; } });
 }
 const sideOverBoard = () => { const a = document.getElementById('tabBody').getBoundingClientRect(), b = cv.getBoundingClientRect(); return document.getElementById('side').classList.contains('open') && a.left < b.right - 4; };
-document.querySelectorAll('#stabs [data-tab]').forEach(b => b.onclick = () => { tab = tab === b.dataset.tab ? null : b.dataset.tab; renderLayout(); });
+document.querySelectorAll('#stabs [data-tab]').forEach(b => b.onclick = () => { handWait = null; tab = tab === b.dataset.tab ? null : b.dataset.tab; renderLayout(); });
 MOBILE.addEventListener && MOBILE.addEventListener('change', renderLayout);
 addEventListener('scroll', placeSide, { passive:true });
 
@@ -3674,7 +3719,9 @@ const htText = (x, y, t, fill = '#cfd8ff', size = 11, anchor = 'middle') => `<te
 const htSvg = (w, h, body) => `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:360px;display:block;margin:8px auto;background:#0a0f22;border:1px solid #2b3a66;border-radius:8px">${body}</svg>`;
 const htGrid = (cols, rows, paint = {}) => { let g = ''; for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const p = paint[c + ',' + r]; g += p ? htHex(c, r, p[0], p[1], p[2] || '') : htHex(c, r); } return g; };
 const htTile = (color) => [color + '33', color];
-const htTable = (head, rows) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:8px 0"><tr>${head.map(h => `<th style="border-bottom:1px solid #4d6bb3;padding:4px;text-align:left;color:#7cf9ff">${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(d => `<td style="border-bottom:1px solid #22305a;padding:6px 4px;vertical-align:top;text-align:left">${d}</td>`).join('')}</tr>`).join('')}</table>`;
+// 短い言葉（見出しの列・「株価の10倍」など）は、表の中で折り返さない（1文字ずつ縦に割れていた。#205）
+const htNb = (h, first) => { const n = String(h).replace(/<[^>]*>/g, '').length; return n <= (first ? 10 : 9) ? 'white-space:nowrap;' : first ? 'min-width:6.5em;' : ''; };
+const htTable = (head, rows) => `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:8px 0"><tr>${head.map(h => `<th style="${htNb(h)}border-bottom:1px solid #4d6bb3;padding:4px;text-align:left;color:#7cf9ff">${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((d, k) => `<td style="${htNb(d, !k)}border-bottom:1px solid #22305a;padding:6px 4px;vertical-align:top;text-align:left">${d}</td>`).join('')}</tr>`).join('')}</table>`;
 const htBox = (t, sub, color = '#4d6bb3') => `<div style="flex:1;border:1.5px solid ${color};border-radius:8px;padding:8px 4px;text-align:center;font-size:13px;font-weight:bold">${t}${sub ? `<div class="note" style="font-weight:normal;font-size:11px">${sub}</div>` : ''}</div>`;
 const htBoard1 = () => { const g = COMPANIES[0].color, b = COMPANIES[2].color, [ex, ey] = htXY(3, 1), [tx, ty] = htXY(3, 0);
   return htSvg(260, 88, htGrid(9, 3, { '3,0':htTile(g), '5,2':htTile(b), '6,0':htTile(b) }) + htIcon(3, 0, 'av') + htIcon(5, 2, 'scan') + htIcon(6, 0, 'fw')
@@ -3783,7 +3830,7 @@ const HOWTO = [
       + htHex(5, 1, ...htTile(g)) + htHex(6, 1, ...htTile(g)) + htIcon(5, 1, 'av') + htIcon(6, 1, 'node') + htText((htXY(5, 1)[0] + htXY(6, 1)[0]) / 2, 66, `2枚つながって会社になった`, g, 10))
       + `<p>会社に入っていないタイルが2枚以上つながると、そのタイルのかたまりが1つの<b>会社</b>になります。タイルをつなげたプレイヤーが、${COMPANIES.length}つの会社の中から、どの会社にするかを選びます。</p>`
       + `<p>会社のタイルにつなげてタイルを置くと、そのタイルも同じ会社に入ります。</p>`
-      + `<p>会社には<b>株価</b>があります。その会社のタワーがウイルスを倒すたびに、株価が上がります。</p>`
+      + `<p>会社には<b>株価</b>があります。その会社のタワーがウイルスを多く倒すほど、株価が上がります。強いウイルスは2体分、3体分に数えられる種類もいます。</p>`
       + (POWERS ? `<p>会社には、それぞれ能力があります。</p>` : '')]; },
   () => ['株券を得る', `<p>タワーを建てるか強化したあとは、株券を1枚得ることができます。場に並んだ5枚の中から1枚を選ぶか、山札からランダムに1枚引きます。株券を得るのに、お金はかかりません。</p>`
     + `<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:8px 0">${[0, 2, 2, 4, 6].map(i => `<span style="border:1.5px solid ${COMPANIES[i].color};border-radius:6px;padding:6px 5px;font-size:11px;font-weight:bold">${COMPANIES[i].name}</span>`).join('')}<span style="border:1.5px dashed #8a94b4;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:bold;color:#8a94b4">山札</span></div>${htCap('場に並んだ5枚の株券と、山札の例です。')}`
@@ -3856,6 +3903,8 @@ function showHowTo(i = 0, onClose) {
   modal(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="note">遊び方 ${i + 1} / ${n}</span><button class="btn" id="htToc" style="margin-left:auto;padding:0 12px;height:44px;font-size:14px">目次</button><button class="btn" id="htClose" aria-label="閉じる" style="padding:0;width:44px;height:44px;font-size:20px">×</button></div><h3 style="margin-top:4px">${ttl}</h3>${body}`,
     [['← 前へ', () => showHowTo(i - 1, onClose)], last ? ['閉じる', onClose || (() => {}), '#7cf9ff'] : ['次へ →', () => showHowTo(i + 1, onClose), '#7cf9ff']]);
   const row = document.querySelector('#mbox .row'); row.style.justifyContent = 'space-between'; if (!i) row.firstChild.style.visibility = 'hidden';
+  row.classList.add('htNav');   // 長いページでも、前へ・次へがいつも下に見える（#205）
+  document.querySelectorAll('#mbox p, #mbox li, #mbox td').forEach(el => { if (!el.querySelector('svg, button, table') && el.style.whiteSpace !== 'nowrap') { el.classList.add('htp'); el.innerHTML = phr(el.innerHTML); } });   // 言葉の途中で改行しない（#205）
   document.getElementById('htClose').onclick = close;
   document.getElementById('htToc').onclick = () => showHowToToc(i, onClose);
 }
@@ -3905,7 +3954,7 @@ function resetG() {
   for (const k of Object.keys(G)) delete G[k];
   Object.assign(G, JSON.parse(G0));
   if (net) G.net = net;
-  G.boardDirty = true; lastTileCount = -1; shownChoice = 0; peeking = false; paused = false; cpuTimer = 0; lastActor = null; branchMemo = null; fpCache = null; printedMemo.k = null;
+  G.boardDirty = true; lastTileCount = -1; shownChoice = 0; peeking = false; paused = false; cpuTimer = 0; lastActor = null; handWait = null; branchMemo = null; fpCache = null; printedMemo.k = null;
   document.getElementById('backChoice').style.display = 'none'; document.getElementById('pauseOv').style.display = 'none';
 }
 function restartGame() {
@@ -4024,7 +4073,7 @@ function applyState(m) {
     if (f === 'shock') shock(a[0] * S, a[1] * S, a[2]);
     if (f === 'text') floatText(a[0] * S, a[1] * S, a[2], a[3]);
     if (f === 'absorb') absorbFx(a[0] * S, a[1] * S, a[2] * S, a[3] * S);
-    if (f === 'announce') announce(a[0], a[1]);
+    if (f === 'announce') announce(a[0], a[1], a[2] && typeof a[2] === 'object' ? a[2] : undefined);
     if (f === 'sfx') sfx(a[0], a[1] === null ? undefined : a[1] * S);
   }
   if (m.over && !G.over) { G.over = true; G.result = m.result; renderAll(); showResult(); return; }
@@ -4255,7 +4304,7 @@ function loop(now) {
   }
   if (client) for (const e of G.enemies) if (e.tx !== undefined) { const k = Math.min(1, dt * 12); e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k; }
   if (G.net && G.net.role === 'host' && G.started) netHostTick((now - (G.net.lastNow || now)) / 1000), G.net.lastNow = now;
-  fxTick(dt);
+  fxTick(dt); handWaitTick(paused ? 0 : Math.min(.05, real), dt);   // CPU が考えて画面が止まっていた時間は、間に数えない（数えると、遅い端末で間がなくなる）
   if (G.waitPlace && !G.over) {   // 建設待ち：置けるようになったら建てる。待っても置けない形になったらやめる
     const w = G.waitPlace, idx = w.p.hand.indexOf(w.t), r0 = idx >= 0 ? canPlaceAt(w.t, w.at[0], w.at[1]) : { ok:false };
     if (r0.ok) { G.waitPlace = null; G.busy = false; act(G.players.indexOf(w.p), { t:'place', idx, at:w.at }); }
@@ -4378,8 +4427,8 @@ function showStart(at) {
   // 3. コースを選ぶ：小さな盤の図つきの札
   const courses = () => {
     modal(`<h3>コースを選ぶ</h3>` + COURSES.map((c, i) => `<button class="btn${i === COURSE ? ' on' : ''}" data-c="${i}" style="display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin:5px 0;padding:6px">
-        <img src="${courseMini(i)}" alt="" style="width:72px;flex:none"><span><b style="color:#7cf9ff">${c.name}</b><br><span class="note" style="color:var(--text)">${c.note}。</span></span></button>`).join('') +
-      `<div class="note" style="font-size:11px"><span style="color:#ff4dff">■</span>入口 <span style="color:#fff">■</span>出口 <span style="color:#8a94b4">■</span>置けない <span style="color:#e0bc40">■</span>ウイルスが速くなる <span style="color:#4cc070">■</span>ウイルスが回復する</div>`,
+        <img src="${courseMini(i)}" alt="" style="width:72px;flex:none"><span><b style="color:#7cf9ff">${c.name}</b><br><span class="note htp" style="color:var(--text)">${phr(c.note + '。')}</span></span></button>`).join('') +
+      `<div class="note" style="font-size:11px">${[['#ff4dff', '入口'], ['#fff', '出口'], ['#8a94b4', '置けない'], ['#e0bc40', 'ウイルスが速くなる'], ['#4cc070', 'ウイルスが回復する']].map(([c, t]) => `<span style="white-space:nowrap"><span style="color:${c}">■</span>${t}</span>`).join(' ')}</div>`,
       [[mode === 'host' ? '部屋を作る' : '始める', () => {
         if (mode === 'host') { let nm = ''; try { nm = localStorage.getItem('stock-defense-name') || ''; } catch (e) {} hostLobby(n, cleanName(nm) || 'ホスト'); }
         else { clearSave(); clearNetSave(); NPLAYERS = n; startGame(); } }], ['戻る', rules]]);
