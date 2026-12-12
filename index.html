@@ -162,6 +162,7 @@
   #cos th { color:#9fb0dd; font-weight:normal; }
   #cos td:first-child, #cos th:first-child { text-align:left; }
   #cos .st { text-align:left; color:#ffe066; letter-spacing:-1px; }
+  #cos .aim { margin-left:3px; padding:0 2px; border:1px solid; border-radius:3px; font-size:9px; line-height:1; }
   #cos .pr { color:#ffe066; font-weight:bold; }
   #cos .sw { width:8px; height:8px; }
   #cos tr.off { opacity:.4; }
@@ -169,7 +170,7 @@
   #cos th.pi { text-align:center; padding:1px; }
   .ini { display:inline-block; width:18px; height:18px; border-radius:50%; color:#000; font-weight:bold; font-size:11px; line-height:18px; text-align:center; vertical-align:middle; overflow:hidden; white-space:nowrap; }
   .ini.two { font-size:8.5px; letter-spacing:-.5px; }
-  @media (max-width:340px) { #cos { font-size:10px; } #cos th, #cos td { padding:1px; } #cos .st { letter-spacing:-2px; } }   /* 幅320で6人のとき、表が横にはみ出していた */
+  @media (max-width:340px) { #cos { font-size:10px; } #cos th, #cos td { padding:1px; } #cos .st { letter-spacing:-2px; } #cos .aim { margin-left:1px; padding:0; border:0; font-size:8px; } }   /* 幅320で6人のとき、表が横にはみ出していた */
   /* リファレンス：会社の能力（会社の色の線と名前）と、タワーの性能の表 */
   .rsec { font-size:13px; color:#7cf9ff; font-weight:bold; margin:4px 0 4px; }
   .rsec + .note { margin-bottom:2px; }
@@ -517,10 +518,12 @@ function rec(p, type, data) {
   if (!p) return;
   (G.moves = G.moves || []).push({ w:G.wave, p:p.id, type, ...data, money:p.money, t:p.t, li:(G.fullLog || []).length });   // li：この手を記録したときの、記録の全文の行数（v4。記録を見る画面で、手と記録の文を合わせる）
 }
+// 出来事の記録（v6。#231）：手（moves）ではない出来事。合併・合併のボーナス・合併の株券の扱い・決算・終わりのボーナス。mi・li は、そのときの moves の数と log の行数
+function recEv(o) { (G.events = G.events || []).push({ w:G.wave, ...o, mi:(G.moves || []).length, li:(G.fullLog || []).length }); }
 function recSnapshot(kind) {
   (G.history = G.history || []).push({ kind, wave:G.wave, lives:G.lives,
     players:G.players.map(q => ({ name:q.name, cpu:!!q.cpu, money:q.money, bank:q.bank || 0, shares:[...q.shares], cards:[...q.cards], hand:(q.hand || []).map(t => t.type) })),
-    cos:G.cos.map(co => ({ id:co.id, name:co.name, active:co.active, tiles:co.active ? coSize(co.id) : 0, kills:Math.round(co.kills * 10) / 10, price:co.active ? price(co) : 0 })),
+    cos:G.cos.map(co => ({ id:co.id, name:co.name, active:co.active, tiles:co.active ? coSize(co.id) : 0, kills:Math.round(co.kills * 10) / 10, price:co.active ? price(co) : 0, ...(TARGET && aimOf(co) ? { aim:{ p:co.aim.p, type:aimOf(co) } } : {}) })),   // aim：v5。?target=1 の局で、指定があるときだけ
     centralLeft:G.centralLeft,
     // v4：記録を見る画面で、この時点の盤と場をそのまま出すため。mi・li はこのときの手の数と記録の全文の行数、board は [x, y, 種類, 段階, 会社の番号（なければ -1）]、
     // avail は会社ごとの残りの株券（場と山札と捨て札）、market は場の株券
@@ -531,11 +534,13 @@ function recSnapshot(kind) {
 // 書き出しとリポジトリへの保存で同じ中身を使う
 // v2 で who（誰のプレイか）を足した。v3 で、開始・終わりの時刻と所要時間（startedAt・endedAt・durationSec）、早回しの段ごとの時間（pace）、
 // 最終順位（standings）を足した（#161）。v4 で、記録を見る画面のため、history[] に盤（board）と場（market・avail）と位置（mi・li）、moves[] に li を足した（#179）。
+// v5 で、優先して撃つ敵の指定（?target=1 の局だけ）を、moves[] の aim と history[].cos[].aim に足した（#223）。
+// v6 で、手ではない出来事（合併・合併のボーナス・合併の株券の扱い・決算・終わりのボーナス）を events[] に足した。書き出すときに log を入れないこともできる（#231）
 // 前からの項目は名前も形も変えない
-function buildRecord() {
+function buildRecord(withLog = true) {
   const end = G.endedAt || Date.now(), iso = t => (t ? new Date(t).toISOString() : null);
-  return { app:'stock-defense', v:4, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search, speed:SPEED },
-    over:!!G.over, win:G.over ? G.lives > 0 : null, result:G.result || null, final:G.final || null, history:G.history || [], moves:G.moves || [], log:G.fullLog || [], stats:G.stats, who:recWho(), quirks:G.players.map(q => q.cpu ? quirkOf(q) : null),
+  return { app:'stock-defense', v:6, ver:APP_VER, savedAt:new Date().toISOString(), settings:{ course:COURSE, n:NPLAYERS, diff:DIFF, level:CPU_LEVEL, powers:POWERS, noLimit:NO_LIMIT, params:location.search, speed:SPEED },
+    over:!!G.over, win:G.over ? G.lives > 0 : null, result:G.result || null, final:G.final || null, history:G.history || [], moves:G.moves || [], events:G.events || [], ...(withLog ? { log:G.fullLog || [] } : {}), stats:G.stats, who:recWho(), quirks:G.players.map(q => q.cpu ? quirkOf(q) : null),
     startedAt:iso(G.startedAt), endedAt:iso(G.endedAt), durationSec:G.startedAt ? Math.round((end - G.startedAt) / 1000) : null, pace:recPace(), standings:G.standings || null };
 }
 // 早回しの段（1・2・3 倍）ごとに、遊んでいた実時間（秒）と、一時停止していた実時間。続きから再開した局は、前の分も足してある
@@ -560,12 +565,19 @@ function recWho() {
       : { name:!AUTO && i === 0 ? recName() : q.name, human:!AUTO && i === 0 }) };
 }
 // 今の局の記録。参加した端末は、ホストから届いた記録を使い、device と seat だけ自分のものにする
-function recordNow() {
-  if (!isClient() || !G.netRec) return buildRecord();
-  return { ...G.netRec, who:{ ...G.netRec.who, device:recName(), seat:G.viewer || 0 } };
+// 書き出す記録に、これまでに起きたことの文（log）を入れるか（#231。既定は入れる。ファイルへの書き出しと、文字で表示に効く。リポジトリへの保存は、いつも入れる）
+const REC_LOG_KEY = 'stock-defense-rec-log';
+let recLog = true; try { recLog = localStorage.getItem(REC_LOG_KEY) !== '0'; } catch (e) {}
+const recLogLabel = () => `文章ログも書き出す：${recLog ? 'オン' : 'オフ'}`;
+function recordNow(forExport) {
+  const withLog = !forExport || recLog;
+  if (!isClient() || !G.netRec) return buildRecord(withLog);
+  const r = { ...G.netRec, who:{ ...G.netRec.who, device:recName(), seat:G.viewer || 0 } };
+  if (!withLog) delete r.log;
+  return r;
 }
 function exportRecord() {
-  const data = recordNow();
+  const data = recordNow(true);
   const a = document.createElement('a'), d = new Date();
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type:'application/json' }));
   a.download = `stock-defense-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
@@ -596,7 +608,7 @@ function rtPages(n, i) {
   ks.forEach((k, j) => { if (j && k - ks[j - 1] === 2) out.push(k - 1); else if (j && k - ks[j - 1] > 2) out.push(-1); out.push(k); });
   return out;
 }
-function showRecordText(text = JSON.stringify(recordNow()), i = 0) {   // text：開いたときの記録（ページを替えても、同じ記録のまま）
+function showRecordText(text = JSON.stringify(recordNow(true)), i = 0) {   // text：開いたときの記録（ページを替えても、同じ記録のまま）
   const parts = recordChunks(text), n = parts.length; i = Math.max(0, Math.min(n - 1, i));
   modal(`<div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0">記録を文字で表示</h3><button class="btn" id="rtClose" aria-label="閉じる" style="margin-left:auto;padding:0;width:44px;height:44px;font-size:20px">×</button></div>
     <p class="note" style="margin:6px 0 0">記録のファイルの中身を、${REC_CHUNK.toLocaleString()} 文字ずつ ${n} 個に分けて出しています（全部で ${text.length.toLocaleString()} 文字）。1 から ${n} まで順につなげると、記録をファイルに書き出したときと同じ中身になります。</p>
@@ -686,7 +698,7 @@ const REPO_GUIDE = `# Stock Defenders／ウォール街の防衛者たちの対�
 - 途中で保存したものは \`over\` が false です。同じ局の途中の記録が何回か入っていることがあります
 
 ## JSON の中身
-- \`app\`：いつも "stock-defense"。\`v\`：記録の形の版（今は 4。2 で \`who\` を、3 で \`startedAt\`・\`endedAt\`・\`durationSec\`・\`pace\`・\`standings\` と \`settings.speed\` を、4 で \`history[]\` の \`mi\`・\`li\`・\`board\`・\`avail\`・\`market\` と \`moves[]\` の \`li\` を足した。前の版の記録には、あとから足した項目がありません）。\`ver\`：アプリの版。\`savedAt\`：保存した時刻（ISO 形式、UTC）
+- \`app\`：いつも "stock-defense"。\`v\`：記録の形の版（今は 6。2 で \`who\` を、3 で \`startedAt\`・\`endedAt\`・\`durationSec\`・\`pace\`・\`standings\` と \`settings.speed\` を、4 で \`history[]\` の \`mi\`・\`li\`・\`board\`・\`avail\`・\`market\` と \`moves[]\` の \`li\` を、5 で \`moves[]\` の \`aim\` と \`history[].cos[].aim\`（試し中の \`?target=1\` の局だけ）を、6 で \`events\` を足した。前の版の記録には、あとから足した項目がありません）。\`ver\`：アプリの版。\`savedAt\`：保存した時刻（ISO 形式、UTC）
 - \`settings\`：\`course\`（コースの番号 0〜3：ゲートウェイ／はさみうち／縦断／対角）、\`n\`（人数）、\`diff\`（難しさ easy／normal／hard）、\`level\`（CPU の強さ strong／normal／easy）、\`powers\`（会社の能力のあり・なし）、\`noLimit\`（考える時間なし）、\`params\`（URL のパラメーター。\`?auto\` なら全員 CPU）、\`speed\`（時間の進みの倍率。動作確認用の \`?speed=\`。ふつうは 1。v3 から）
 - \`over\`：終わったか。\`win\`：最後の WAVE まで守りきったか（全員の負けなら false、途中なら null）。\`result\`：結果の画面の文（順位・お金の内訳・会社ごとの株の枚数）
 - \`final\`：守りきったときの、最終決算の直前の様子。\`price\`（会社ごとの株価。添え字は会社の番号）、\`shares\`（人ごとの、会社ごとの公開した株の枚数）、\`cardsLeft\`（人ごとの手札の株券の枚数）、\`activeIds\`（残っていた会社）。負けたときは null
@@ -702,7 +714,13 @@ const REPO_GUIDE = `# Stock Defenders／ウォール街の防衛者たちの対�
   - \`take\` 株券を得た（\`co\`、\`from\` market／deck／trust、\`market\` 場の5枚。投資信託を公開した形で受け取ったときは \`open\`: true）／\`exchange\` 株券を投資信託に替えた（\`co\`）
   - \`reveal\` 株を公開（\`co\`、\`n\` 枚数、\`price\` 1枚の値段、\`others\` そのときの全員の公開枚数）／\`discard\` 株券を捨てた（\`co\`）
   - \`reset\` 場の入れ替え（\`market\`、\`time\`）／\`redraw\` タイルを捨てて引き直し（\`tile\`、\`time\`）
-- \`log\`：画面の記録の全文。[WAVE, 文] の列
+  - \`aim\` 優先して撃つ敵の種類の指定（v5 から。試し中の \`?target=1\` の局だけ）。\`co\` 会社、\`aim\` 敵の種類（normal・fast・hard・swarm・healer・worm・big）か null（どの種類も優先しない）。\`lost\`: 1 は、\`p\` の人が単独の筆頭でなくなって取り消されたとき
+- \`events\`：手ではない出来事（v6 から）。共通は \`k\`（種類）、\`w\`（WAVE）、\`mi\`（そのときの \`moves\` の数。この出来事は、\`moves[mi - 1]\` の手のあとに起きた）、\`li\`（そのときの \`log\` の行数）。\`k\` ごとの中身：
+  - \`merge\` 合併（\`p\` タイルを置いた人、\`sv\` 残る会社、\`abs\` 吸収された会社、\`size\`・\`svSize\` それぞれのタイルの数、\`price\` 吸収された会社の株価）
+  - \`bonus\` 筆頭・次点のボーナスと配当（\`kind\` merge 合併／settle 決算の配当／end 終わりのボーナス、\`co\` 会社、\`price\` 株価、\`first\`・\`second\` 筆頭・次点ごとの [人の番号, もらった額]。人の番号 -1 は、2人のときの「市場」。筆頭が2人以上なら \`second\` は空）
+  - \`mergeShares\` 合併で、吸収された会社の株券をどうしたか（\`p\` 人、\`co\` 吸収された会社、\`sv\` 残る会社、\`sell\` 売った枚数、\`swap\` 交換に出した枚数、\`got\` 交換で受け取った残る会社の株券の枚数、\`keep\` 持ち続ける枚数、\`price\` 売った値段）
+  - \`settle\` 決算（\`got\` 人ごとの配当の合計。\`bank\` が true なら、配当は預かりになる）
+- \`log\`：画面の記録の全文。[WAVE, 文] の列。v6 から、書き出すときに入れないこともある（そのときは項目ごと無い。リポジトリに保存した記録には、いつも入る）
 - \`stats\`：数え上げ。\`placed\` 置いたタイル、\`upgrades\` 強化、\`merges\` 合併、\`founds\` 設立、\`taken\` 得た株券、\`placedBy\`／\`upgBy\` 種類ごとの数、\`mergeInfo\` 合併ごとの中身 など（起きなかったものは項目ごと無い）
 - \`who\`：誰のプレイか（v2 から）
 - \`quirks\`：CPU の席ごとの癖（2026年12月の版から）。\`players\` と同じ並びで、\`merge\`（合併を仕掛けやすい）・\`guard\`（強化に厚い）・\`lead\`（筆頭と配当に敏感）・\`plain\`（癖なし）。人の席は null
@@ -1247,6 +1265,7 @@ function bonuses(co, m1 = 10, m2 = 5, kind = null, label = 'ボーナス') {
   const first = holders.filter(h => h.n === holders[0].n);
   if (holders.length === 1 || first.length > 1) {
     const each = pay(first, pr * (m1 + m2));
+    recEv({ k:'bonus', kind:kind === '決算の配当' ? 'settle' : G.over ? 'end' : 'merge', co:co.id, price:pr, first:first.map(h => [h.p ? h.p.id : -1, each]), second:[] });   // -1 は「市場」（2人のとき）
     log(`${co.name}の${label}：${first.map(h => h.p ? h.p.name : '市場').join('・')} に各${each}`);
     return;
   }
@@ -1254,6 +1273,7 @@ function bonuses(co, m1 = 10, m2 = 5, kind = null, label = 'ボーナス') {
   const rest = holders.filter(h => h.n < holders[0].n);
   const second = rest.filter(h => h.n === rest[0].n);
   const each2 = pay(second, pr * m2);
+  recEv({ k:'bonus', kind:kind === '決算の配当' ? 'settle' : G.over ? 'end' : 'merge', co:co.id, price:pr, first:first.map(h => [h.p ? h.p.id : -1, pr * m1]), second:second.map(h => [h.p ? h.p.id : -1, each2]) });
   log(`${co.name}の${label}：筆頭 ${first[0].p ? first[0].p.name : '市場'} に${pr * m1}、次点 ${second.map(h => h.p ? h.p.name : '市場').join('・')} に各${each2}`);
 }
 
@@ -1268,6 +1288,7 @@ function mergeChain(placer, survivor, absorbed, done) {
     const id = queue.shift(), co = G.cos[id];
     log(`合併：${sv.name}が${co.name}を吸収`); G.stats.merges++;
     const moneyBefore = G.players.map(q => q.money), sizes = [coSize(id), coSize(survivor)];
+    recEv({ k:'merge', p:placer.id, sv:survivor, abs:id, size:sizes[0], svSize:sizes[1], price:price(co) });
     { const c = centroid(id); if (c) { shock(c[0], c[1], 3.5); burst(c[0], c[1], co.color, 90, 2.6); floatText(c[0], c[1], `合併：${sv.name}が${co.name}を吸収`, sv.color); } G.flash[id] = 1.4; G.flash[survivor] = 1.4; announce('合併', `${sv.name} ← ${co.name}`); sfx('merge'); shake(12); }
     bonuses(co);
     // 株の扱い：置いた人から順に
@@ -1291,6 +1312,7 @@ function mergeChain(placer, survivor, absorbed, done) {
         while (got < pairs && takeCard(survivor)) got++;
         p.shares[id] -= got * 2; returnCards(id, got * 2); p.shares[survivor] += got;
         if (sell) { p.money += sell * pr; earn(p, '合併の売却', sell * pr); p.shares[id] -= sell; returnCards(id, sell); (G.mergeLog = G.mergeLog || []).push({ wave:G.wave, pid:p.id, id, n:sell, pr }); }
+        recEv({ k:'mergeShares', p:p.id, co:id, sv:survivor, sell, swap:got * 2, got, keep:p.shares[id], price:pr });
         log(`${p.name}：${co.name}の株券を` + [sell ? `${sell}枚売った` : '', got ? `${got * 2}枚を${sv.name}の株券${got}枚と交換した` : '', p.shares[id] ? `${p.shares[id]}枚持ち続ける` : ''].filter(Boolean).join('、'));
         next();
       };
@@ -1562,7 +1584,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.122'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.123'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2349,16 +2371,36 @@ function pathCells() {
   return out;
 }
 
+// ===== 筆頭が、会社のタワーの狙う敵を決める（?target=1、試し中。#223） =====
+// 単独の筆頭だけが、自分の番に、その会社のタワーが優先して撃つ敵の種類を1つ決められる（時間もお金もかからない）。同率になる・筆頭が替わる・会社が盤から消えると、決めたことは消える
+const TARGET = PARAMS.get('target') === '1', AIM_EXIT = +(PARAMS.get('aimexit') || 3);   // 出口まで AIM_EXIT マス以内の敵は、種類に関係なく先に撃つ（漏れ防止）
+const AIM_CPU = ['healer', 'big', 'worm'];   // CPU の決め方：次の WAVE に来る敵のうち、この順で最初のもの。どれも来ないなら決めない
+const AIM_TYPES = Object.keys(ENEMY).filter(t => t !== 'worm' || WORM || EXPAND);
+function soleTop(id) { const hs = G.players.map(q => q.shares[id] || 0), top = Math.max(...hs); return top > 0 && hs.filter(c => c === top).length === 1 ? G.players[hs.indexOf(top)] : null; }
+const canAim = (p, id) => TARGET && !waveActive() && !!G.cos[id] && G.cos[id].active && soleTop(id) === p;
+function aimOf(co) { if (G.replay) return co.aim ? co.aim.type : null; const q = co.aim && co.active ? soleTop(co.id) : null; return q && q.id === co.aim.p ? co.aim.type : null; }   // 記録を見ている間は、記録に残った指定をそのまま出す
+function setAim(p, id, type) {
+  const co = G.cos[id]; if (aimOf(co) === type) return;
+  co.aim = type ? { p:p.id, type } : null;
+  rec(p, 'aim', { co:id, aim:type });   // 記録（v5）：指定を変えた手。aim は種類か null（どの種類も優先しない）
+  log(`${p.name}：${co.name}のタワーが、${type ? `「${ENEMY[type].name}」のウイルスを優先して撃つ` : 'どの種類のウイルスも優先しない'}ことにした`);
+}
+function cpuAim(p) {
+  const list = G.nextWave && G.nextWave.n === G.wave + 1 ? G.nextWave.list : [], type = AIM_CPU.find(t => list.includes(t)) || null;
+  G.cos.forEach(co => { if (canAim(p, co.id)) setAim(p, co.id, type); });
+}
+
 // ===== 手番の流れ =====
 let cpuTimer = 0;
 function afterAction() { G.busy = false; G.selected = null; G.upSel = null; renderAll(); }
 function turnTick(dt) {
+  if (TARGET) for (const co of G.cos) if (co.aim && !aimOf(co)) { rec(G.players[co.aim.p], 'aim', { co:co.id, aim:null, lost:1 }); co.aim = null; }   // 記録（v5）：筆頭でなくなって取り消された（lost）
   if (G.over || G.busy) return;
   const p = nextActor();
   if (G.actor !== p) { G.actor = p; renderAll(); if (!p) return; if (p.cpu) cpuTimer = 2; else replaceDead(p); }  // CPU が考える時間は、ゲームの中の2秒（人が決めるのと同じくらい）
   if (!p) return;
   if (!p.cpu && !G.busy && !G.choosing) autoRenew(p);   // 自分の番の途中で全部埋まったときも
-  if (p.cpu) { cpuTimer -= dt; if (cpuTimer <= 0) { G.busy = true; const t0 = performance.now(); cpuAct(p); const ms = performance.now() - t0; G.stats.cpuMs = (G.stats.cpuMs || 0) + ms; G.stats.cpuN = (G.stats.cpuN || 0) + 1; G.stats.cpuMax = Math.max(G.stats.cpuMax || 0, ms); } }
+  if (p.cpu) { cpuTimer -= dt; if (cpuTimer <= 0) { G.busy = true; const t0 = performance.now(); cpuAct(p); if (TARGET) cpuAim(p); const ms = performance.now() - t0; G.stats.cpuMs = (G.stats.cpuMs || 0) + ms; G.stats.cpuN = (G.stats.cpuN || 0) + 1; G.stats.cpuMax = Math.max(G.stats.cpuMax || 0, ms); } }
 }
 
 // ===== 敵の波 =====
@@ -2407,6 +2449,7 @@ function settle() {
   G.stats.settles = (G.stats.settles || 0) + 1;
   const got = G.players.map((q, i) => q.money - before[i]);
   if (DIV_BANK) G.players.forEach((q, i) => { q.money -= got[i]; q.bank = (q.bank || 0) + got[i]; });
+  recEv({ k:'settle', got, bank:DIV_BANK });   // 人ごとの配当の合計。bank：預かり（終わりにまとめて受け取る）か
   announce('決算', G.players.map((q, i) => got[i] ? `${q.name.replace('CPU', 'C')} +${got[i]}` : '').filter(Boolean).join('  ') || '配当なし');
   G.lastSettle = `WAVE ${G.wave} のあとの決算：` + G.players.map((q, i) => `<span style="color:${q.color};white-space:nowrap">${q.name.replace('CPU', 'C')} +${got[i]}</span>`).join('、');
   sfx('coin'); log(`決算（${G.wave}回目のWAVEのあと）：` + G.players.map((q, i) => `${q.name} +${got[i]}`).join('、'));
@@ -2561,6 +2604,10 @@ function towerTick(dt) {
     }
     // いちばん出口に近い敵を狙う
     inR.sort((a, b) => (G.dist[a.cell] ?? 99) - (G.dist[b.cell] ?? 99));
+    if (TARGET && coId !== undefined && (G.dist[inR[0].cell] ?? 99) > AIM_EXIT) {   // 筆頭が決めた種類の敵が射程にいれば、それを先に（同じ種類どうしなら、出口に近い方）
+      const aim = aimOf(G.cos[coId]), i = aim ? inR.findIndex(e => e.type === aim) : -1;
+      if (i > 0) { inR.unshift(...inR.splice(i, 1)); G.stats.aimShots = (G.stats.aimShots || 0) + 1; }
+    }
     const links = hasPower(coId, 2) ? Math.min(3, neighbors(t.x, t.y).filter(([a, b]) => { const k = key(a, b); return G.tiles[k] && TYPES[G.tiles[k].type].range && G.owner[k] === coId; }).length) : 0;
     const power = (t.charge || 0) >= VX.full;   // ボルテックスから満タンまで送られていたら、この1発は必殺弾
     if (power) { t.charge = 0; G.stats.powerShots = (G.stats.powerShots || 0) + 1; }
@@ -3394,6 +3441,7 @@ function renderMenu() {
 // リファレンスのタブ：会社の能力（会社の色で分ける）と、タワーの性能を並べる（ルールの情報なので、対局の情報と分ける。#199・#208）
 // プレイヤーの頭文字：名前の1文字目（CPU は「C1」の形の1文字目）。同じ対局で頭文字が同じ人だけ、2文字目まで出す（#208）
 const iniOf = p => { const ch = q => [...q.name.replace('CPU', 'C')], two = G.players.filter(q => ch(q)[0] === ch(p)[0]).length > 1; return { t:ch(p).slice(0, two ? 2 : 1).join(''), two }; };
+const aimTag = co => { const a = aimOf(co); return a ? `<span class="aim" style="color:${ENEMY[a].color}" data-tip="${co.name}のタワーは、「${ENEMY[a].name}」のウイルスを優先して撃ちます。筆頭のプレイヤーが決めました">${ENEMY[a].name}</span>` : ''; };   // ?target=1、試し中（#223）
 function renderCos() {
   const el = document.getElementById('cos'), ps = G.players;
   const th = (t, tip, at = '') => `<th ${at} data-tip="${tip}">${t}</th>`;
@@ -3407,7 +3455,7 @@ function renderCos() {
     + ps.map(p => { const n = iniOf(p); return `<th class="pi" data-tip="${esc(p.name)}"><span class="ini${n.two ? ' two' : ''}" style="background:${p.color}">${esc(n.t)}</span></th>`; }).join('') + '</tr>';
   const rowOf = co => co.active || ps.some(p => p.shares[co.id]);
   G.cos.filter(rowOf).forEach(co => {
-    h += `<tr class="${co.active ? '' : 'off'}"><td><span class="sw" style="background:${co.color}"></span>${co.name}</td><td class="st">${'★'.repeat(co.tier + 1)}</td>`
+    h += `<tr class="${co.active ? '' : 'off'}"><td><span class="sw" style="background:${co.color}"></span>${co.name}${aimTag(co)}</td><td class="st">${'★'.repeat(co.tier + 1)}</td>`
       + `<td>${co.active ? coSize(co.id) : '-'}</td><td>${co.active ? Math.round(co.kills * 10) / 10 : '-'}</td><td class="pr">${price(co)}</td><td>${availOf(co.id)}</td>${hold(co.id)}</tr>`;
   });
   h += `<tr><td data-tip="投資信託には、筆頭も次点もいません。投資信託を持っているプレイヤーは、ゲームが終わったときに、1口につき基準価額と同じ額をもらえます"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託</td><td></td><td>-</td><td>-</td>`
@@ -3502,6 +3550,17 @@ function renderMarket() {
   }
   if (waveActive() && ids.length) box.insertAdjacentHTML('beforeend', '<span class="note">ウイルスが来ている間は公開できません</span>');
   el2.appendChild(box);
+  if (TARGET && mine) {
+    const my = G.cos.filter(co => canAim(me(), co.id));
+    if (my.length) grid('タワーが優先して撃つウイルスを、会社ごとに決める', my.map(co => [`${co.name}<br><span class="note">${aimOf(co) ? ENEMY[aimOf(co)].name : '優先なし'}</span>`, co.color, () => chooseAim(co.id), true]), el2);
+  }
+}
+// 優先して撃つウイルスの種類を選ぶ窓（?target=1、試し中。#223）
+function chooseAim(id) {
+  const co = G.cos[id], cnt = {}; ((G.nextWave || {}).list || []).forEach(t => cnt[t] = (cnt[t] || 0) + 1);
+  modal(`<h3>${co.name}のタワーが優先して撃つウイルス</h3><div class="note">どの種類のウイルスを優先しますか。出口まで${AIM_EXIT}マス以内に近づいたウイルスは、種類に関係なく先に撃ちます。あなたが単独の筆頭でなくなると、決めた種類は取り消されます。</div>`,
+    [...AIM_TYPES.map(t => [`${ENEMY[t].name}　次のWAVEに${cnt[t] || 0}体来る`, () => act(G.viewer || 0, { t:'aim', id, type:t }), ENEMY[t].color]), ['どの種類も優先しない', () => act(G.viewer || 0, { t:'aim', id, type:null })], ['閉じる', () => {}]]);
+  choiceRows();
 }
 function renderLog() { const el = document.getElementById('log'); if (el) el.innerHTML = G.log.map(t => `<div>${esc(t)}</div>`).join(''); } // ホストから届く記録もあるので、文字として出す
 function renderAll() { G.boardDirty = true; renderChoice(); renderInfo(); renderTop(); renderTurn(); renderHand(); renderMarket(); renderCos(); renderLayout(); renderTrack(); renderMenu(); }   // トラックは、タブが決まって見えるようになってから並べる
@@ -3631,6 +3690,7 @@ function act(pid, a) {
     case 'redraw': if (!turn || canDoSomething(p) || !p.hand[a.idx || 0]) return false; swapTile(p, a.idx || 0); afterAction(); return true;
     case 'take': if (!G.taking || G.taking.p !== p || ![-2, -1, 0, 1, 2, 3, 4].includes(a.mi)) return false; finishTake(a.mi); return true;
     case 'exchange': if (!G.exchanging || G.exchanging.p !== p || (a.id !== null && !p.cards.includes(a.id))) return false; finishExchange(a.id); return true;
+    case 'aim': if (!turn || !canAim(p, a.id) || !(a.type === null || AIM_TYPES.includes(a.type))) return false; setAim(p, a.id, a.type); renderAll(); return true;
     case 'discard': if (!G.discarding || G.discarding.p !== p || !p.cards.includes(a.id)) return false; finishDiscard(a.id); return true;
     case 'swap': if (!G.swapping || G.swapping.p !== p || (a.idx !== null && !p.hand[a.idx])) return false; finishSwap(a.idx); return true;
     case 'reset': if (!G.taking || G.taking.p !== p || !canReset(p)) return false; doReset(p); renderAll(); return true;
@@ -3999,12 +4059,13 @@ function showMenu() {
   }
   modal('<h3>メニュー</h3>' + (isClient() ? '<p class="note">最初からやり直すことができるのは、部屋を作ったホストだけです。</p>' : '')
     + `<div class="mset"><button class="btn" id="mSound">${soundLabel()}</button></div>`
-    + (rec ? '<div class="sec">記録</div><div class="mset"><button class="btn" id="mExport">記録をファイルに書き出す</button><button class="btn" id="mText">記録を文字で表示</button><button class="btn" id="mRepoSave">リポジトリに保存</button><button class="btn" id="mRepoSet">保存先の設定</button></div><div id="log"></div>' : ''),
+    + (rec ? '<div class="sec">記録</div><div class="mset"><button class="btn" id="mLogOpt">' + recLogLabel() + '</button><button class="btn" id="mExport">記録をファイルに書き出す</button><button class="btn" id="mText">記録を文字で表示</button><button class="btn" id="mRepoSave">リポジトリに保存</button><button class="btn" id="mRepoSet">保存先の設定</button></div><div id="log"></div>' : ''),
     [...(isClient() || !G.started || G.replay ? [] : [restart]), title, ['閉じる', back]]);
   document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });
   const sb = document.getElementById('mSound'); sb.onclick = () => { toggleSound(); sb.textContent = soundLabel(); };
   if (rec) {
     document.getElementById('mExport').onclick = exportRecord;
+    const lo = document.getElementById('mLogOpt'); lo.onclick = () => { recLog = !recLog; try { localStorage.setItem(REC_LOG_KEY, recLog ? '1' : '0'); } catch (e) {} lo.textContent = recLogLabel(); };
     document.getElementById('mText').onclick = () => showRecordText();
     document.getElementById('mRepoSave').onclick = () => { hideModal(); saveRecordToRepo(); };
     // 参加した端末は、ホストに保存する端末に選ばれて記録が届いたときだけ保存できる。保存先の設定は、選ばれるために始まる前・途中でもできる
@@ -4030,7 +4091,7 @@ function snapshot(seat) {
   const q = G.players[seat];
   return { type:'state',
     tiles:Object.values(G.tiles).map(t => [t.x, t.y, t.type, t.lv]), owner:G.owner,
-    cos:G.cos.map(c => [c.active ? 1 : 0, c.kills]),
+    cos:G.cos.map(c => [c.active ? 1 : 0, c.kills, c.aim ? [c.aim.p, c.aim.type] : 0]),
     players:G.players.map(o => ({ name:o.name, color:o.color, money:o.money, shares:o.shares, t:o.t, order:o.order, cpu:o.cpu, resetUsed:o.resetUsed, resetN:o.resetN, clock:o.clock })),
     hand:q.hand, cards:q.cards, market:G.market, avail:G.cos.map(c => availOf(c.id)), centralLeft:G.centralLeft,
     lives:G.lives, wave:G.wave, waveTimer:G.waveTimer, sq:G.spawnQueue.length, limit:G.limit, actor:G.actor ? G.actor.id : -1, busy:G.busy,
@@ -4051,7 +4112,7 @@ let lastTileCount = -1;
 function applyState(m) {
   G.tiles = {}; m.tiles.forEach(([x, y, type, lv]) => G.tiles[key(x, y)] = { type, x, y, lv, cool:0 });
   if (m.tiles.length !== lastTileCount) { lastTileCount = m.tiles.length; G.dist = distanceField(); }
-  G.owner = m.owner; m.cos.forEach(([a, k], i) => { G.cos[i].active = !!a; G.cos[i].kills = k; });
+  G.owner = m.owner; m.cos.forEach(([a, k, am], i) => { G.cos[i].active = !!a; G.cos[i].kills = k; G.cos[i].aim = Array.isArray(am) && Object.hasOwn(ENEMY, am[1]) ? { p:+am[0], type:am[1] } : null; });
   m.players.forEach((o, i) => Object.assign(G.players[i], o, { name:cleanName(o.name) || G.players[i].name, color:safeColor(o.color, G.players[i].color) })); // 名前と色は形を確かめる
   me().hand = m.hand; me().cards = m.cards;
   G.market = m.market; G.availNet = m.avail; G.centralLeft = m.centralLeft;
@@ -4325,7 +4386,7 @@ function loop(now) {
 window.addEventListener('resize', () => { resize(); draw(); });
 // 続きから遊ぶ：ひとりで遊ぶときだけ、波と波の間（敵がいなくて、選ぶ途中でもないとき）に、この端末に保存する
 const SAVE_KEY = 'stock-defense-save';
-const SAVE_FIELDS = ['tiles', 'owner', 'bag', 'later', 'players', 'cos', 'lives', 'wave', 'waveTimer', 'calib', 'waveLeaks', 'limit', 'roundOrder', 'deck', 'market', 'discards',
+const SAVE_FIELDS = ['events', 'tiles', 'owner', 'bag', 'later', 'players', 'cos', 'lives', 'wave', 'waveTimer', 'calib', 'waveLeaks', 'limit', 'roundOrder', 'deck', 'market', 'discards',
   'centralLeft', 'stats', 'seq', 'log', 'nextWave', 'lastSettle', 'planKey', 'planScore', 'clock', 'revLog', 'mergeLog', 'removed', 'wormNext', 'history', 'moves', 'fullLog', 'startedAt', 'pace'];
 const canSave = () => G.started && !G.over && !AUTO && !G.replay && !(G.net && G.net.role === 'client') && !waveActive() && !G.busy && !G.choosing && !G.taking && !G.exchanging && !G.discarding && !G.swapping && !G.waitPlace;
 function saveGame() {
@@ -4441,12 +4502,14 @@ function showStart(at) {
 // 乱数は使わずに作り直せる：置いた場所・強化・設立は手に、合併でどの会社が残ったかは stats.mergeInfo にある（v4 の記録で、どの WAVE の盤も history[].board と一致した）。
 // ウイルスの動きは記録にないので、見せるのは、手ごとと WAVE ごとの盤と数と、結果の画面まで。
 // 記録は外から来る文字なので、名前・文・数・番号は形を確かめてから使う（名前と文は文字として出す）
-const RP_TYPES = ['place', 'upgrade', 'found', 'take', 'exchange', 'reveal', 'discard', 'reset', 'redraw'];
+const RP_TYPES = ['place', 'upgrade', 'found', 'take', 'exchange', 'reveal', 'discard', 'reset', 'redraw', 'aim'];
 const rpInt = (v, lo, hi) => { v = Number(v); return Number.isInteger(v) && v >= lo && v <= hi ? v : null; };
 const rpNum = v => { v = Number(v); return Number.isFinite(v) ? v : 0; };
 const rpIds = (a, max) => Array.isArray(a) ? a.map(v => rpInt(v, 0, CENTRAL)).filter(v => v !== null).slice(0, max) : [];
 const rpCo = v => rpInt(v, 0, G.cos.length - 1);
 const rpType = v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(TYPES, v) ? v : null;
+const rpFoe = v => typeof v === 'string' && Object.prototype.hasOwnProperty.call(ENEMY, v) ? v : null;
+const rpAim = (a, n) => a && typeof a === 'object' && rpFoe(a.type) && rpInt(a.p, 0, n - 1) !== null ? { p:+a.p, type:a.type } : null;   // 優先して撃つ敵の指定（v5）
 function rpRead(text) {
   let r; try { r = JSON.parse(text); } catch (e) { throw new Error('ファイルの中身を、記録として読めませんでした。'); }
   if (!r || r.app !== 'stock-defense' || !Array.isArray(r.moves) || !Array.isArray(r.history)) throw new Error('選んだファイルは、Stock Defenders の対局の記録ではありません。');
@@ -4462,27 +4525,28 @@ function rpBuild(r) {
   const hist = r.history.filter(h => h && Array.isArray(h.players) && h.players.length === n).slice(0, 60).map(h => ({
     kind:h.kind === 'end' ? 'end' : 'wave', wave:rpInt(h.wave, 0, 99) || 0, lives:rpInt(h.lives, 0, 999) ?? 0, mi:rpInt(h.mi, 0, 1e6), li:rpInt(h.li, 0, 1e7), centralLeft:rpInt(h.centralLeft, 0, 999),
     players:h.players.map(q => ({ name:q && q.name, cpu:!!(q && q.cpu), money:rpNum(q && q.money), bank:rpNum(q && q.bank), shares:Array.from({ length:8 }, (_, i) => rpInt(((q && q.shares) || [])[i], 0, 999) || 0), cards:rpIds(q && q.cards, 60) })),
-    cos:G.cos.map((c, i) => { const o = (Array.isArray(h.cos) ? h.cos : []).find(x => x && rpInt(x.id, 0, 99) === i) || {}; return { active:!!o.active, kills:Math.max(0, rpNum(o.kills)), price:rpInt(o.price, 1, 1e6) }; }),
+    cos:G.cos.map((c, i) => { const o = (Array.isArray(h.cos) ? h.cos : []).find(x => x && rpInt(x.id, 0, 99) === i) || {}; return { active:!!o.active, kills:Math.max(0, rpNum(o.kills)), price:rpInt(o.price, 1, 1e6), aim:rpAim(o.aim, n) }; }),
     board:Array.isArray(h.board) ? rpBoard(h.board) : null, avail:Array.isArray(h.avail) ? G.cos.map((c, i) => rpInt(h.avail[i], 0, 999) || 0) : null, market:Array.isArray(h.market) ? rpIds(h.market, 10) : null }));
   // 手：読めない手は「何もしない手」にする（並びの番号を、まとめの mi とそろえたままにするため）
   const moves = r.moves.slice(0, 20000).map(m => {
     if (!m || !RP_TYPES.includes(m.type) || rpInt(m.p, 0, n - 1) === null) return { type:'skip', p:0, w:m && rpInt(m.w, 0, 99) || 0, money:null, t:null, li:null };
     const at = Array.isArray(m.at) && rpInt(m.at[0], 0, COLS - 1) !== null && rpInt(m.at[1], 0, ROWS - 1) !== null ? [+m.at[0], +m.at[1]] : null;
     return { type:m.type, p:+m.p, w:rpInt(m.w, 0, 99) || 0, money:Number.isFinite(+m.money) && m.money !== null ? +m.money : null, t:rpInt(m.t, -999, 9999), li:rpInt(m.li, 0, 1e7),
-      at, tile:rpType(m.tile), lv:rpInt(m.lv, 1, 3), co:rpInt(m.co, 0, CENTRAL), n:rpInt(m.n, 0, 99), market:Array.isArray(m.market) ? rpIds(m.market, 10) : null };
+      at, tile:rpType(m.tile), lv:rpInt(m.lv, 1, 3), co:rpInt(m.co, 0, CENTRAL), n:rpInt(m.n, 0, 99), market:Array.isArray(m.market) ? rpIds(m.market, 10) : null,
+      aim:rpFoe(m.aim), lost:m.lost === 1 };
   });
   const mq = (r.stats && Array.isArray(r.stats.mergeInfo) ? r.stats.mergeInfo : []).map(e => ({ sv:rpCo(e && e.survivor) }));
   const log = (Array.isArray(r.log) ? r.log.slice(0, 50000) : []).map(e => Array.isArray(e) ? [rpInt(e[0], 0, 99) || 0, String(e[1] == null ? '' : e[1]).replace(/<[^>]*>/g, '').slice(0, 300)] : [0, '']);
   const nm0 = (hist[0] && hist[0].players) || [];
   const names = Array.from({ length:n }, (_, i) => cleanName(nm0[i] && nm0[i].name) || `プレイヤー${i + 1}`), cpu = Array.from({ length:n }, (_, i) => !!(nm0[i] && nm0[i].cpu));
   // 盤を作り直しながら、見る場所（始まり・手・WAVE の終わり・終わり）を並べる
-  const tiles = {}, owner = {}, steps = [], money = Array(n).fill(null), tt = Array(n).fill(0);
+  const tiles = {}, owner = {}, steps = [], money = Array(n).fill(null), tt = Array(n).fill(0), aims = G.cos.map(() => null);   // aims：会社ごとの、優先して撃つ敵の指定（v5）
   let market = null, base = -1, hi = 0, lastPlace = null, used0 = 0;   // used0：最初のまとめより前の手で減った投資信託の口数（始まりの残りを出すため。#181）
   const sz = id => Object.values(owner).filter(o => o === id).length;
   const add = o => steps.push({ ...o, base, money:[...money], t:[...tt], market:market && [...market],
-    tiles:Object.values(tiles).map(t => [t.x, t.y, t.type, t.lv]), owner:{ ...owner } });
+    tiles:Object.values(tiles).map(t => [t.x, t.y, t.type, t.lv]), owner:{ ...owner }, aims:[...aims] });
   const toHist = () => {
-    const h = hist[hi]; base = hi++; money.fill(null); if (h.market) market = h.market;
+    const h = hist[hi]; base = hi++; money.fill(null); if (h.market) market = h.market; h.cos.forEach((c, id) => { aims[id] = c.aim; });
     if (h.board) { for (const k of Object.keys(tiles)) delete tiles[k]; for (const k of Object.keys(owner)) delete owner[k];
       h.board.forEach(([x, y, type, lv, co]) => { tiles[key(x, y)] = { x, y, type, lv }; if (co >= 0) owner[key(x, y)] = co; }); }
     add({ kind:h.kind, wave:h.wave, li:h.li });
@@ -4509,6 +4573,7 @@ function rpBuild(r) {
     if (m.money !== null) money[m.p] = m.money;
     if (m.t !== null) tt[m.p] = m.t;
     if ((m.type === 'take' || m.type === 'reset') && m.market) market = m.market;
+    if (m.type === 'aim' && m.co !== null && m.co < CENTRAL) aims[m.co] = m.aim ? { p:m.p, type:m.aim } : null;
     add({ kind:'move', i, fx, li:m.li });
   });
   while (hi < hist.length) toHist();
@@ -4570,7 +4635,7 @@ function rpShow(i, fx) {
   G.tiles = {}; s.tiles.forEach(([x, y, type, lv]) => G.tiles[key(x, y)] = { type, x, y, lv, cool:0 });
   G.owner = { ...s.owner };
   const onBoard = new Set(Object.values(G.owner));
-  G.cos.forEach((co, id) => { co.active = onBoard.has(id); const keep = co.active && b && b.cos[id].active; co.kills = keep ? b.cos[id].kills : 0; co.rpPrice = keep ? b.cos[id].price : null; });
+  G.cos.forEach((co, id) => { co.active = onBoard.has(id); const keep = co.active && b && b.cos[id].active; co.kills = keep ? b.cos[id].kills : 0; co.rpPrice = keep ? b.cos[id].price : null; co.aim = co.active && s.aims ? s.aims[id] : null; });
   G.players.forEach((q, k) => { const bp = b && b.players[k];
     q.money = s.money[k] !== null ? s.money[k] : bp ? bp.money : START_MONEY; q.bank = bp ? bp.bank : 0;
     q.shares = bp ? [...bp.shares] : Array(8).fill(0); q.cards = bp ? [...bp.cards] : []; q.t = s.t[k]; q.hand = []; });
@@ -4611,7 +4676,9 @@ function rpTurnText() {
   const what = m.type === 'place' && m.at && m.tile ? `${label(...m.at)} に${TYPES[m.tile].name}を置きました` : m.type === 'upgrade' && m.at && m.tile ? `${label(...m.at)} の${TYPES[m.tile].name}を段階${m.lv}に強化しました`
     : m.type === 'found' && m.co !== null ? `${co(m.co)}を設立しました` : m.type === 'take' && m.co !== null ? `${co(m.co)}の株券を得ました` : m.type === 'exchange' && m.co !== null ? `${co(m.co)}の株券を、投資信託に替えました`
     : m.type === 'reveal' && m.co !== null ? `${co(m.co)}の株券を${m.n || ''}枚公開しました` : m.type === 'discard' && m.co !== null ? `${co(m.co)}の株券を捨てました`
-    : m.type === 'reset' ? '場の株券を入れ替えました' : m.type === 'redraw' ? 'タイルを捨てて、引き直しました' : null;
+    : m.type === 'reset' ? '場の株券を入れ替えました' : m.type === 'redraw' ? 'タイルを捨てて、引き直しました'
+    : m.type === 'aim' && m.co !== null && m.lost ? `${co(m.co)}の単独の筆頭でなくなりました。優先して撃つウイルスの指定は、取り消されました`
+    : m.type === 'aim' && m.co !== null ? `${co(m.co)}の、優先して撃つウイルスを${m.aim ? `「${ENEMY[m.aim].name}」にしました` : '決めるのをやめました'}` : null;
   const head = what ? `WAVE ${m.w + 1}の前に、${who}が${what}` : `WAVE ${m.w + 1}の前に${who}が打った手は、記録から読めませんでした`;
   const mg = s.fx && s.fx.kind === 'merge' ? `合併で、${esc(G.cos[s.fx.sv].name)}が${s.fx.abs.map(a => esc(G.cos[a].name)).join('と')}を吸収しました。` : '';
   return [head, mg + `所持金は、手を打ったあとの額です。株券の枚数と株価、ウイルスを倒した数、ライフは、${b ? `WAVE ${b.wave}が終わったとき` : '対局が始まったとき'}のままです。`];
