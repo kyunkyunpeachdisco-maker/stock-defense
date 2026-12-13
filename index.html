@@ -648,6 +648,11 @@ function kgConn() {
 const appConn = () => ({ repo:normRepo(lsGet(REPO_KEY)), pat:lsGet(PAT_KEY) });
 const repoConn = () => { const k = kgConn(); return k ? { ...k, src:'kg' } : { ...appConn(), src:'app' }; };
 const repoReady = () => { const c = repoConn(); return !!(c.repo && c.pat); };
+// キー・ターミナルの GitHub 連携で保存しているか（GitHub に断られたときの案内を変える）
+function kgViaLink() {
+  const c = repoConn(); if (c.src !== 'kg') return false;
+  try { const i = keygate.getTokenInfo(c.repo, KG_ROLE); return !!(i && i.via === 'link'); } catch (e) { return false; }
+}
 // この端末のアプリの前の保存を書き換える（今は「消す」だけに使う）。覚えられたら owner/repo を返す
 function setRepoConn(repo, pat) {
   const r = normRepo(repo), t = (pat || '').trim();
@@ -677,10 +682,13 @@ function ghFetch(url, opt = {}) {
   return fetch(url, { ...opt, signal:ac.signal }).finally(() => clearTimeout(tm));
 }
 function ghWhy(res) {
-  const s = res.status;
+  const s = res.status, link = kgViaLink();
+  if (s === 401 && link) return 'キー・ターミナルの GitHub 連携が使えなくなっています。「保存先の設定」から、キー・ターミナルで連携を確かめてください';
   if (s === 401) return 'トークンが正しくないか、期限が切れています。「保存先の設定」から、キー・ターミナルでトークンを入れ直してください';
   if ((s === 403 || s === 429) && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub の回数の上限に達しました。しばらく待ってから押してください';
+  if (s === 403 && link) return '連携では、このリポジトリに書き込めません。キー・ターミナルで、保存先にこのリポジトリを選んであるかを確かめてください';
   if (s === 403) return 'このトークンには書き込む権限がありません。トークンの「Contents」が「Read and write」か、保存先のリポジトリを選んであるかを確かめてください';
+  if (s === 404 && link) return 'リポジトリが見つかりません。キー・ターミナルで、保存先にこのリポジトリを選んであるかを確かめてください';
   if (s === 404) return 'リポジトリが見つかりません。owner/repo の綴りと、トークンの「Only select repositories」でそのリポジトリを選んだかを確かめてください';
   if (s === 409 || s === 422) return 'リポジトリが受け付けませんでした。もう一度押してください';
   return 'GitHub が受け付けませんでした。しばらく待ってから、もう一度押してください';   // 状態の番号は出さない（#165）
@@ -868,7 +876,7 @@ function paintRepoStatus() {
   let t;
   if (c.src === 'kg') {
     let info = null; try { info = keygate.getTokenInfo(c.repo, KG_ROLE); } catch (e) {}
-    t = `キー・ターミナルで登録済み：${c.repo}（${kgExpires(info ? info.expires : '')}）`;
+    t = info && info.via === 'link' ? `キー・ターミナルの GitHub 連携で使えます：${c.repo}` : `キー・ターミナルで登録済み：${c.repo}（${kgExpires(info ? info.expires : '')}）`;
   } else {
     t = window.keygate ? '' : 'キー・ターミナルを読み込めませんでした。';
     if (a.repo && a.pat) t += `この端末のアプリに前から保存してある値で動いています（${a.repo}）。` + (window.keygate ? 'キー・ターミナルで取り込むと、期限も表示されます。' : '');
@@ -1584,7 +1592,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.123'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('master-e0c1509'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
