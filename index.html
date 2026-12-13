@@ -1592,7 +1592,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('master-e0c1509'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.124'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -3190,10 +3190,14 @@ function drawCompanies() {
     }
     cx2.stroke();
   }
-  cx2.shadowBlur = 0; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.font = `bold ${Math.max(10, S * .5)}px sans-serif`;
+  cx2.shadowBlur = 0; cx2.textAlign = 'center'; cx2.textBaseline = 'middle'; cx2.font = `bold ${Math.max(10, S * .46)}px sans-serif`;
   for (const co of G.cos.filter(c => c.active)) {
     const c = centroid(co.id); if (!c) continue;
-    const [lx, ly0] = warp(...c), ly = Math.max(S * .45, ly0 - S * .62);   // タワーの絵に重ならないよう、少し上に（#205）
+    // 名前は、マスの行と行のあいだに置く（タワーの絵は行の上にしかないので、かからない）。
+    // 会社のマスのうち真ん中にいちばん近い行の、ひとつ上のすき間。強化の印（絵の下）にもかからない（#205）
+    const rows = Object.keys(G.owner).filter(k => G.owner[k] === co.id).map(k => +k.split(',')[1]);
+    const row = rows.reduce((a, y) => Math.abs(S * (1 + 1.5 * y) - c[1]) < Math.abs(S * (1 + 1.5 * a) - c[1]) ? y : a, rows[0]);
+    const [lx, ly0] = warp(c[0], S * (1 + 1.5 * row) + (row ? -S * .65 : S * .84)), ly = ly0;   // いちばん上の行だけは、下のすき間に
     cx2.lineWidth = 3; cx2.strokeStyle = '#04060cdd'; cx2.strokeText(co.name, lx, ly);
     cx2.fillStyle = co.color; cx2.fillText(co.name, lx, ly);
   }
