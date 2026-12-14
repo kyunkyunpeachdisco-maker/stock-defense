@@ -1627,7 +1627,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('master-019a771'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.125'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -4730,6 +4730,36 @@ function rpTurnText() {
   const mg = s.fx && s.fx.kind === 'merge' ? `合併で、${esc(G.cos[s.fx.sv].name)}が${s.fx.abs.map(a => esc(G.cos[a].name)).join('と')}を吸収しました。` : '';
   return [head, mg + `所持金は、手を打ったあとの額です。株券の枚数と株価、ウイルスを倒した数、ライフは、${b ? `WAVE ${b.wave}が終わったとき` : '対局が始まったとき'}のままです。`];
 }
+// ===== 友達の記録を見る（招待リンク #i=） =====
+// キー・ターミナルが作る招待リンク（#i= の後ろに { r:リポジトリ, t:読むだけのトークン, n:名前 }。先頭 z＝deflate-raw、j＝そのまま、base64url）を受け取り、
+// この端末に覚える。読むのは「対局の記録を見る」のときだけで、記録はこの端末に残さない。友達のトークンで書き込む所は無い
+const FRIENDS_KEY = 'stock-defense-friends';
+function friendsLoad() {
+  try { const a = JSON.parse(localStorage.getItem(FRIENDS_KEY) || '[]'); return Array.isArray(a) ? a.filter(f => f && /^[\w.-]+\/[\w.-]+$/.test(f.repo) && typeof f.token === 'string' && f.token) : []; } catch (e) { return []; }
+}
+function friendsSave(a) { try { localStorage.setItem(FRIENDS_KEY, JSON.stringify(a)); return true; } catch (e) { return false; } }
+async function decodeInvite(code) {
+  const b = atob(code.slice(1).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (code.length - 1) % 4) % 4));
+  let bytes = Uint8Array.from(b, c => c.charCodeAt(0));
+  if (code[0] === 'z') bytes = new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  else if (code[0] !== 'j') throw new Error('form');
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function friendByHash() {
+  const m = location.hash.match(/^#i=(.+)$/); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);   // トークンの入ったアドレスを、履歴とアドレス欄に残さない
+  const bad = () => modal('<h3>招待リンク</h3><p>招待リンクの形が正しくありません。渡した人に、リンクをもう一度送ってもらってください。</p>', [['閉じる', showStart]]);
+  let d; try { d = await decodeInvite(m[1]); } catch (e) { return bad(); }
+  if (!d || typeof d.r !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(d.r) || typeof d.t !== 'string' || !d.t) return bad();
+  const name = String(d.n || d.r).replace(/[<>&"'`]/g, '').slice(0, 40) || d.r;
+  const watch = ['記録を見る', () => showReplayOpen(showStart)];
+  if (repoReady() && repoConn().repo === d.r) return modal('<h3>招待リンク</h3><p>これは、あなた自身の記録の招待リンクです。自分の記録は、「対局の記録を見る」の［リポジトリの記録から選ぶ］で見られます。</p>', [watch, ['閉じる', showStart]]);
+  modal(`<h3>招待リンク</h3><p>「${esc(name)}」の対局の記録を、見られるようにしますか？</p><p>読むだけです。あなたの記録と保存先の設定は、今のまま使えます。</p>`, [['見られるようにする', () => {
+    if (!friendsSave([...friendsLoad().filter(f => f.repo !== d.r), { repo:d.r, token:d.t, name }])) return modal('<h3>招待リンク</h3><p>この端末に覚えられませんでした。ブラウザの設定で、このページのデータの保存が止まっていないかを確かめてから、招待リンクをもう一度開いてください。</p>', [['閉じる', showStart]]);
+    modal(`<h3>招待リンク</h3><p>「${esc(name)}」の対局の記録を、「対局の記録を見る」の［リポジトリの記録から選ぶ］で選べるようにしました。</p>`, [watch, ['閉じる', showStart]]);
+  }], ['やめる', showStart]]);
+}
+addEventListener('hashchange', () => friendByHash());
 // タイトルの「対局の記録を見る」：ファイルか、リポジトリの記録を選ぶ
 function showReplayOpen(back) {
   const open = () => modal('<h3>対局の記録を見る</h3><p>書き出した記録のファイルか、リポジトリに保存した記録を選ぶと、対局を1手ずつ見られます。</p><p class="note">ウイルスの動きは記録に残っていないので、盤には出ません。</p>',
@@ -4742,27 +4772,42 @@ function showReplayOpen(back) {
       const rd = new FileReader(); rd.onload = () => tryStart(String(rd.result)); rd.onerror = () => fail('ファイルを開けませんでした。'); rd.readAsText(f); };
     inp.click();
   };
-  const fromRepo = async () => {
-    if (!repoReady()) return modal('<h3>リポジトリの記録から選ぶ</h3><p>保存先のリポジトリが、まだ決まっていません。［保存先の設定］で、リポジトリを登録してください。</p>', [['保存先の設定', () => showRepoSettings(open)], ['戻る', open]]);
-    const { repo, pat } = repoConn();
-    modal('<h3>リポジトリの記録から選ぶ</h3><p>記録の一覧を読み込んでいます…</p>', []);
+  // 友達の記録を一覧にしているときは、先に誰の記録を見るかを選ぶ
+  const fromRepo = () => {
+    const fr = friendsLoad();
+    if (!fr.length) return listRepo(null);
+    const pick = () => modal('<h3>リポジトリの記録から選ぶ</h3><p>誰の記録を見るかを選んでください。</p>',
+      [['自分の記録', () => listRepo(null, pick)], ...fr.map(f => [`「${f.name}」の記録`, () => listRepo(f, pick)]), ['戻る', open]]);
+    pick();
+  };
+  // f：招待リンクで受け取った友達（{ repo, token, name }）。null なら自分の保存先
+  const listRepo = async (f, back = open) => {
+    const head = f ? `<h3>「${esc(f.name)}」の記録</h3>` : '<h3>リポジトリの記録から選ぶ</h3>';
+    if (!f && !repoReady()) return modal(head + '<p>保存先のリポジトリが、まだ決まっていません。［保存先の設定］で、リポジトリを登録してください。</p>', [['保存先の設定', () => showRepoSettings(open)], ['戻る', back]]);
+    const { repo, pat } = f ? { repo:f.repo, pat:f.token } : repoConn();
+    const gone = res => f && (res.status === 401 || res.status === 404 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0'));
+    const failF = res => modal(head + `<p>「${esc(f.name)}」の記録を読めなくなりました。渡した人が渡すのをやめたか、期限が切れています。続けて見るには、渡した人に新しい招待リンクを頼んでください。</p>`, [['一覧から外す', () => removeFriend(f, back)], ['戻る', back]]);
+    modal(head + '<p>記録の一覧を読み込んでいます…</p>', []);
     let files;
     try {
       const res = await ghFetch(ghApi(repo, '/git/trees/HEAD?recursive=1'), { headers:ghHeaders(pat) });
       if (res.status === 409) files = [];   // 空のリポジトリ
+      else if (gone(res)) return failF(res);
       else if (!res.ok) return fail(res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0' ? '登録しているトークンでは、リポジトリを読めません。キー・ターミナルで、トークンの権限を確かめてください。' : ghWhy(res));
       else files = ((await res.json()).tree || []).map(t => t.path).filter(p => typeof p === 'string' && /^records\/[\w\/.-]+\.json$/.test(p)).sort().reverse();
     } catch (e) { return fail(OFFLINE); }
-    if (!files.length) return modal('<h3>リポジトリの記録から選ぶ</h3><p>対局の記録がまだありません。</p>', [['戻る', open]]);
+    const out = f ? [['一覧から外す', () => removeFriend(f, back)]] : [];
+    if (!files.length) return modal(head + (f ? `<p>「${esc(f.name)}」の対局の記録は、まだ1つもありません。記録が保存されると、ここに並びます。</p>` : '<p>対局の記録は、まだ1つもありません。対局が終わった画面で［リポジトリに保存］を押すと、ここに並びます。</p>'), [...out, ['戻る', back]]);
     const when = p => { const m = p.match(/(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/); return m ? `${+m[1]}年${+m[2]}月${+m[3]}日 ${m[4]}:${m[5]}:${m[6]}` : p.split('/').pop(); };
     let shown = 30;
     const list = () => {
-      modal(`<h3>リポジトリの記録から選ぶ</h3><p>記録は、保存した日時の新しい順に並んでいます。</p><div id="rpList">${files.slice(0, shown).map((p, k) => `<button class="btn" data-k="${k}" style="display:block;width:100%;margin:4px 0;text-align:left">${esc(when(p))}</button>`).join('')}</div>`,
-        [...(files.length > shown ? [['もっと見る', () => { shown += 30; list(); }]] : []), ['戻る', open]]);
+      modal(head + `<p>記録は、保存した日時の新しい順に並んでいます。</p><div id="rpList">${files.slice(0, shown).map((p, k) => `<button class="btn" data-k="${k}" style="display:block;width:100%;margin:4px 0;text-align:left">${esc(when(p))}</button>`).join('')}</div>`,
+        [...(files.length > shown ? [['もっと見る', () => { shown += 30; list(); }]] : []), ...out, ['戻る', back]]);
       document.querySelectorAll('#rpList [data-k]').forEach(b => b.onclick = async () => {
-        const p = files[+b.dataset.k]; modal('<h3>リポジトリの記録から選ぶ</h3><p>記録を読み込んでいます…</p>', []);
+        const p = files[+b.dataset.k]; modal(head + '<p>記録を読み込んでいます…</p>', []);
         try {
           const res = await ghFetch(ghApi(repo, '/contents/' + p.split('/').map(encodeURIComponent).join('/')), { headers:{ ...ghHeaders(pat), 'Accept':'application/vnd.github.raw' } });
+          if (gone(res)) return failF(res);
           if (!res.ok) return fail(ghWhy(res));
           tryStart(await res.text());
         } catch (e) { fail(OFFLINE); }
@@ -4770,11 +4815,13 @@ function showReplayOpen(back) {
     };
     list();
   };
+  const removeFriend = (f, back) => modal(`<h3>「${esc(f.name)}」の記録を、一覧から外します</h3><p>もう一度見るときは、招待リンクを開き直してください。</p>`,
+    [['外す', () => { friendsSave(friendsLoad().filter(x => x.repo !== f.repo)); open(); }], ['やめる', back]]);
   open();
 }
 
 useCourse(COURSE); resize(); G.dist = distanceField();
-if (AUTO || PARAMS.has('start')) startGame(); else if (PARAMS.has('room')) showJoin(PARAMS.get('room')); else { showStart(); repoRecvByHash(showStart); }
+if (AUTO || PARAMS.has('start')) startGame(); else if (PARAMS.has('room')) showJoin(PARAMS.get('room')); else { showStart(); repoRecvByHash(showStart); friendByHash(); }
 if (PARAMS.has('howto')) showHowTo(+PARAMS.get('howto') || 0);
 if (PARAMS.has('menu')) showMenu();   // メニューを直接開く（見た目の確認用）
 if (PARAMS.has('drawn')) setTimeout(() => showDrawn(coOf(+PARAMS.get('drawn')), () => {}), 500);   // 山札から引いた株の窓を直接開く（見た目の確認用）   // 遊び方のページを直接開く（見た目の確認用）
