@@ -25,7 +25,8 @@
   #colL, #colR { display:contents; }   /* ふだんは1列（中の要素が #wrap にそのまま並ぶ。スマホで上の帯を固定するのにも要る） */
   /* PC の広い画面：左に上の帯・盤・案内、右に時間トラック・手札・株券・会社・記録の2列（前は1列で、株価や手札を見るのに上下のスクロールが多かった） */
   @media (min-width:960px) { #wrap { max-width:1060px; display:flex; gap:14px; align-items:flex-start; } #colL { display:block; flex:0 0 548px; min-width:0; } #colR { display:flex; flex-direction:column; flex:1 1 0; min-width:0; max-width:480px; position:sticky; top:6px; max-height:calc(100dvh - 12px); } #colR > * { flex:none; } }
-  html { overflow-x:hidden; } body { overflow-x:clip; }   /* どれかが長くなっても、ページの幅は画面の幅のまま（body を hidden にすると、上の帯の固定が効かなくなる） */
+  html { overflow-x:hidden; touch-action:manipulation; } #side, #modal, #top, .btn { touch-action:manipulation; }   /* 続けて押したときに、画面が拡大しないように（#252・#253） */
+  body { overflow-x:clip; }   /* どれかが長くなっても、ページの幅は画面の幅のまま（body を hidden にすると、上の帯の固定が効かなくなる） */
   #top { min-width:0; }
   #top #wave { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:0 1 auto; }
   #top #life, #top #money { flex:none; }
@@ -89,6 +90,7 @@
   .peek span { border:1px solid #2c3d6b; border-radius:6px; padding:2px 6px; font-size:12px; color:var(--text); background:#0c1222; }
   .peek small { margin-left:4px; color:var(--dim); font-size:10px; }
   .sgrid .btn .pw { font-size:10px; letter-spacing:-.4px; line-height:1.25; color:#ffe9a8; }
+  .sgrid .btn.sent, .sgrid .btn:active:not(:disabled) { background:#24407a; box-shadow:0 0 8px #7cf9ff; }
   #market .btn.on { background:#24407a; box-shadow:0 0 8px #7cf9ff; }
   .btn:disabled { opacity:.35; cursor:default; }
   #acts { display:flex; gap:6px; flex-wrap:wrap; padding:4px 0; }
@@ -157,7 +159,7 @@
   .stab.lit::after { color:#ffe066; }
   @keyframes stabLit { 0%, 100% { box-shadow:0 0 0 0 #ffe06600, 0 2px 0 #0a1124; } 50% { box-shadow:0 0 10px 2px #ffe066aa, 0 2px 0 #0a1124; } }
   @media (prefers-reduced-motion:reduce) { .stab.lit { animation:none; box-shadow:0 0 8px 1px #ffe066aa; } }
-  #tabBody { overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0b1124f5; border:1px solid #3a4d85; border-radius:0 0 8px 8px; padding:8px 10px; box-shadow:0 6px 18px rgba(0,0,0,.6); }
+  #tabBody { overflow:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; background:#0b1124; border:1px solid #3a4d85; border-radius:0 0 8px 8px; padding:8px 10px; box-shadow:0 6px 18px rgba(0,0,0,.6); }
   body.pre #side, body.replay #side, body.pre #stabs, body.replay #stabs, body.ttl #stabs { display:none; }
   /* 会社の表（ベース。#208）：1社1行。公開した株券は、プレイヤーごとの列（見出しは、その人の色の丸に頭文字） */
   #cos { width:100%; border-collapse:collapse; font-size:11px; line-height:1.25; margin-top:3px; }
@@ -181,7 +183,7 @@
   #twT { width:100%; border-collapse:collapse; font-size:12px; }
   #twT td, #twT th { padding:3px; border-bottom:1px solid #22305a; vertical-align:top; text-align:left; }
   #twT th { color:#9fb0dd; font-weight:normal; white-space:nowrap; }
-  #twT td.n { text-align:right; white-space:nowrap; }
+  #twT td.n, #twT th.n { text-align:right; white-space:nowrap; padding-right:10px; }   /* 数の列は、見出しも数も右にそろえる（#250） */
   #twT tr:not(.d) td { border-bottom:none; padding-bottom:0; } #twT tr.d td { color:var(--dim); padding-top:1px; }
   /* 投資信託への交換：基準価額を枠で出す */
   .exTo { display:flex; align-items:center; gap:6px; border:1.5px solid; border-radius:8px; padding:4px 8px; margin:4px 0 6px; font-size:13px; background:#140f24; }
@@ -1627,7 +1629,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.127'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.128'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2975,12 +2977,16 @@ function fxTick(dt) {
 const cv = document.getElementById('cv'), cx2 = cv.getContext('2d');
 // 盤の下のベース（案内・次のWAVE・時間トラック・株価）と上の帯の高さ。盤を除いた分を測る（案内は3行ぶんを見込む）
 const BASE_H = () => { const h = id => document.getElementById(id).offsetHeight; return document.getElementById('wrap').offsetHeight - h('cvBox') + Math.max(0, 64 - h('turn')) + Math.max(0, 20 - h('info')) + 6; };
-let baseH = 0;
+let baseH = 0, fitH = 0;
+// 画面の高さ。innerHeight は、iPhone で画面を拡大すると小さくなるので、拡大しても変わらない 100dvh の要素で測る（#252）
+const VH = document.body.appendChild(Object.assign(document.createElement('div'), { ariaHidden:'true' })); VH.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100vh;height:100dvh;visibility:hidden;pointer-events:none';
+const viewH = () => VH.offsetHeight || innerHeight;
+const BOARD_MIN = 240;   // 盤をこれより小さくしない。入りきらない分は、ページを下へ送って見る（前は160で、低い画面だと盤が中央に小さく出ていた。#252）
 function resize() {
   let w = Math.min(document.getElementById('wrap').clientWidth - 12, 548);
   // 1列の画面（スマホなど）：盤の下に、案内・次のWAVE・時間トラック・会社の表が入る高さを残す。足りなければ盤を小さくする（#204）。盤は中央に置き、横に幅を空けない（#208）
-  baseH = BASE_H();
-  if (innerWidth < 960 && !document.body.classList.contains('replay')) w = Math.max(160, Math.min(w, (innerHeight - baseH) * Math.sqrt(3) * (COLS + .5) / (1.5 * ROWS + .5)));
+  baseH = BASE_H(); fitH = viewH();
+  if (innerWidth < 960 && !document.body.classList.contains('replay')) w = Math.max(Math.min(w, BOARD_MIN), Math.min(w, (fitH - baseH) * Math.sqrt(3) * (COLS + .5) / (1.5 * ROWS + .5)));
   S = w / (Math.sqrt(3) * (COLS + .5));
   const h = S * (1.5 * ROWS + .5);
   const dpr = DPR();
@@ -3273,9 +3279,11 @@ function iconUrl(type) {
 // ===== 画面の文字と操作 =====
 const me = () => G.players[G.viewer || 0];   // この端末で見ている人（1人で遊ぶときは0番）
 // 次の波の中身・決算までの残り・直近の決算の結果
+// 中身が変わったときだけ書き換える（同じ中身でも書き換えると、画面の並べ直しが起きる。#253）
+const setHtml = (el, h) => { if (el.sig !== h) { el.sig = h; el.innerHTML = h; } };
 function renderInfo() {
   const el = document.getElementById('info'); if (!el) return;
-  if (!G.started || G.over || G.replay) { el.innerHTML = ''; return; }   // 記録を見ている間は、次の WAVE の中身を作らない（作ると乱数で中身が変わる）
+  if (!G.started || G.over || G.replay) { setHtml(el, ''); return; }   // 記録を見ている間は、次の WAVE の中身を作らない（作ると乱数で中身が変わる）
   if (!G.nextWave || G.nextWave.n !== G.wave + 1) G.nextWave = G.wave < WAVES ? { n:G.wave + 1, list:makeWave(G.wave + 1) } : null;
   const parts = [];
   // そのとき要るものだけ出す：次の波の中身は波と波の間だけ、決算は次の波のあとのときだけ、前回の決算は次の波が来るまで
@@ -3287,7 +3295,7 @@ function renderInfo() {
   const soon = nd ? nd <= G.wave + 1 : G.wave >= WAVES - 1;
   if (soon) parts.push(nd ? `<span data-tip="このWAVEが終わると、会社ごとに、筆頭に株価の4倍、次点に2倍の配当が出ます">${nd > G.wave ? 'このWAVEのあと決算' : '決算'}</span>` : `<span data-tip="最後のWAVEを守りきると、会社ごとに、筆頭に株価の10倍、次点に5倍のお金が出ます。そのあと、公開した株券を全部売ります">最後のWAVEのあと最終決算</span>`);
   if (G.lastSettle) parts.push(`<span data-tip="前回の決算でもらった配当">${G.lastSettle}</span>`);
-  el.innerHTML = parts.join('');
+  setHtml(el, parts.join(''));
 }
 function renderTop() {
   document.getElementById('pauseBtn').style.display = canPause() ? '' : 'none';
@@ -3296,20 +3304,21 @@ function renderTop() {
   { const el = document.getElementById('wave'), mine = me(), n = `WAVE ${G.wave + 1}/${WAVES}`;   // 「次は」「あなたの」は付けない（スマホでもPCでも幅が足りず、末尾が切れたり折り返したりしていた）
     const done = !mine || mine.t >= G.limit || (!NO_LIMIT && (mine.clock ?? FIRST_WAIT) <= 0);
     // 人が遊ぶとき：自分の考える時間はいつも出す。自分の番で減っている間は明るく、ほかの人の番では灰色
-    el.innerHTML = G.replay ? '記録を見ています' : G.over ? '終了' : ac ? `WAVE ${G.wave}/${WAVES} 進行中` : G.wave >= WAVES ? '最後のWAVE'
+    setHtml(el, G.replay ? '記録を見ています' : G.over ? '終了' : ac ? `WAVE ${G.wave}/${WAVES} 進行中` : G.wave >= WAVES ? '最後のWAVE'
       : AUTO ? `${n}・あと${Math.ceil(G.waveTimer)}秒`
       : !nextActor() ? `${n}・あと${Math.max(0, Math.ceil(G.waveTimer))}秒`
       : done ? `${n}・番は終わり`
       : NO_LIMIT ? `${n}・${G.actor === mine ? 'あなたの番' : 'ほかの人の番'}`
-      : `${n}・<span data-tip="あなたの持ち時間（秒）。自分の番の間だけ減ります" style="color:${G.actor === mine ? '#ffe066' : '#6f7a99'}">${Math.max(0, Math.ceil(mine.clock ?? FIRST_WAIT))}秒</span>`; }
-  document.getElementById('life').textContent = '♥ ' + G.lives;
-  document.getElementById('money').textContent = AUTO ? '' : '所持金 ' + me().money + (me().bank ? `（預かり ${me().bank}）` : '');
+      : `${n}・<span data-tip="あなたの持ち時間（秒）。自分の番の間だけ減ります" style="color:${G.actor === mine ? '#ffe066' : '#6f7a99'}">${Math.max(0, Math.ceil(mine.clock ?? FIRST_WAIT))}秒</span>`); }
+  setHtml(document.getElementById('life'), '♥ ' + G.lives);
+  setHtml(document.getElementById('money'), AUTO ? '' : '所持金 ' + me().money + (me().bank ? `（預かり ${me().bank}）` : ''));
   { const top = document.getElementById('top'), wv = document.getElementById('wave');   // PC：1段で WAVE の表示が切れるなら2段に
     top.classList.remove('two'); if (innerWidth > 480 && wv.scrollWidth > wv.clientWidth + 1) top.classList.add('two'); }
 }
 function renderTrack() {
   const el = document.getElementById('track'), max = Math.max(...G.players.map(p => p.t)), min = Math.min(...G.players.map(p => p.t));
-  const span = Math.max(8, Math.max(max, G.limit) - min);
+  const span = Math.max(8, Math.max(max, G.limit) - min), sig = JSON.stringify([el.clientWidth, G.limit, G.players.map(p => [p.t, p.order, p.name, p.color])]);
+  if (el.sig === sig) return; el.sig = sig;
   el.innerHTML = '';
   const lim = document.createElement('div'); lim.style.cssText = `position:absolute;top:0;bottom:0;width:2px;background:#ff4dff;left:${Math.min(98, (G.limit - min) / span * 85)}%`; lim.title = 'このWAVEで使える時間の終わり'; el.appendChild(lim);
   // 同じ所や近い所のコマは、重ならないよう前のコマの右に並べる（前は6pxずらすだけで、「あなた」の下のコマが隠れていた）
@@ -3326,7 +3335,7 @@ function renderTrack() {
 function turnText() {
   const p = G.actor;
   if (G.replay) return rpTurnText();
-  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + '<button class="btn" data-end="export">記録を書き出す</button> <button class="btn" data-end="text">記録を文字で表示</button>' + (isClient() && !clientSaves() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
+  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + `<button class="btn" data-end="title">${titleLabel()}</button> ` + '<button class="btn" data-end="export">記録を書き出す</button> <button class="btn" data-end="text">記録を文字で表示</button>' + (isClient() && !clientSaves() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
   const left = AUTO ? '' : `使える時間：あと${Math.max(0, G.limit - me().t)}`;
   if (!p) return ['全員の番が終わりました', 'WAVEが終わると、また行動できます'];
   if (p !== me()) return [`${p.name} の番`, left];
@@ -3362,17 +3371,16 @@ function renderTurn() {
     el.dataset.html = html; el.innerHTML = html;
     el.classList.remove('open');
     const mb = el.querySelector('[data-more]'); if (mb) mb.onclick = () => { mb.textContent = el.classList.toggle('open') ? 'とじる' : 'くわしく'; };   // 開いたら「とじる」で閉じられる
-    document.querySelectorAll('#turn [data-end]').forEach(bt => bt.onclick = () => { const e = bt.dataset.end; e === 'result' ? showResult() : e === 'export' ? exportRecord() : e === 'text' ? showRecordText() : e === 'repo' ? saveRecordToRepo() : e === 'repoSet' ? showRepoSettings() : playAgain(); });
+    document.querySelectorAll('#turn [data-end]').forEach(bt => bt.onclick = () => { const e = bt.dataset.end; e === 'result' ? showResult() : e === 'export' ? exportRecord() : e === 'text' ? showRecordText() : e === 'repo' ? saveRecordToRepo() : e === 'repoSet' ? showRepoSettings() : e === 'title' ? endToTitle() : playAgain(); });
   }
   renderGuide();
 }
 // はじめのうちは、押す場所を光らせる（「？ ルール」から消せる）
 const guideOff = AUTO;   // 操作の案内は、いつも出す（消す切り替えはなくした。ユーザー）
 function renderGuide() {
-  document.querySelectorAll('.glow').forEach(el => el.classList.remove('glow'));
-  if (guideOff || G.over || G.actor !== me() || G.busy && !G.taking && !G.exchanging && !G.swapping && !G.discarding) return;
   let id = null;
-  if (G.discarding) id = 'myCards';
+  if (guideOff || G.over || G.actor !== me() || G.busy && !G.taking && !G.exchanging && !G.swapping && !G.discarding) ;
+  else if (G.discarding) id = 'myCards';
   else if (G.swapping) id = 'hand';
   else if (G.taking) id = 'market';
   else if (G.exchanging) id = 'myCards';
@@ -3380,6 +3388,7 @@ function renderGuide() {
   else if (G.selected !== null) id = canPlace(me().hand[G.selected]).ok ? 'place' : 'hand';
   else if (me().hand.some(t => canPlace(t).ok)) id = 'hand';
   else if (!canDoSomething(me())) id = 'swap';
+  document.querySelectorAll('.glow').forEach(el => { if (el.id !== id) el.classList.remove('glow'); });   // 同じ所なら付け直さない（光の動きが毎回始めに戻る）
   if (id) document.getElementById(id).classList.add('glow');
 }
 document.getElementById('renewBtn').onclick = () => act(G.viewer || 0, { t:'renew' });
@@ -3390,7 +3399,7 @@ function renderHand() {
   const mine = G.actor === me() && !G.over && !G.busy;
   // 0.25秒ごとにも呼ばれるので、中身が変わらないときは作り直さない（作り直すと、押している途中のボタンが消えてタップが空振りする）
   const sig = JSON.stringify([me().hand, G.selected, G.target, G.upSel, mine, !!(G.swapping && G.swapping.p === me()), !!G.taking, !!G.exchanging, me().hand.map(t => canPlace(t).ok), me().hand.map(printedFilled), G.upSel && G.tiles[G.upSel] && G.tiles[G.upSel].lv, waveActive(), me().money, me().cards.length, cv.clientWidth]);
-  if (sig === renderHand.sig) return; renderHand.sig = sig;
+  if (sig === renderHand.sig) return; renderHand.sig = sig; renderHand.n = (renderHand.n || 0) + 1;
   el.innerHTML = '';
   me().hand.forEach((t, i) => {
     const b = document.createElement('button'), c = canPlace(t);
@@ -3510,19 +3519,34 @@ function renderCos() {
     + ps.map(p => `<td style="color:${p.color}">${p.shares[CENTRAL] || ''}</td>`).join('') + '</tr>';
   const notYet = G.cos.filter(co => !rowOf(co));
   if (notYet.length) h += `<tr class="ny"><td colspan="${6 + ps.length}">まだない会社：` + notYet.map(co => `<span data-tip="${co.name}：${'★'.repeat(co.tier + 1)}、株価${price(co)}、残り株${availOf(co.id)}"><span class="sw" style="background:${co.color}"></span>${co.name}${'★'.repeat(co.tier + 1)}</span>`).join('　') + '</td></tr>';
-  el.innerHTML = h;
-  document.getElementById('pwList').innerHTML = (POWERS ? '<div class="rsec">会社の能力</div><div class="note">会社の能力は、同じ会社のタワーすべてに効きます。</div>'
+  setHtml(el, h);
+  const pw = document.getElementById('pwList'), ph = (POWERS ? '<div class="rsec">会社の能力</div><div class="note">会社の能力は、同じ会社のタワーすべてに効きます。</div>'
     + G.cos.map(co => `<div class="pwi" style="border-left-color:${co.color}"><b style="color:${co.color}">${co.name}</b> ${'★'.repeat(co.tier + 1)}　<span class="pw">${POWER[co.id].name}</span><div>${phr(POWER[co.id].desc)}</div></div>`).join('') : '')
-    + '<div class="rsec">タワーの性能</div><table id="twT"><tr><th>タワー</th><th>時間</th><th>射程（マス）</th></tr>'
-    + Object.keys(TYPES).map(k => `<tr><td style="white-space:nowrap"><img src="${iconUrl(k)}" alt="" style="width:16px;height:16px;vertical-align:-3px;background:#16213d;border-radius:4px"> <b>${TYPES[k].name}</b></td><td class="n">${normalTime(k)}</td><td class="n">${TYPES[k].range}</td></tr><tr class="d"><td colspan="3">${phr(TYPE_MID[k])}</td></tr>`).join('') + '</table>';   // はたらきは名前の下の行に（横に並べると列が狭く、文が「、」から始まる行ができた）
+    + '<div class="rsec">タワーの性能</div><table id="twT"><tr><th>タワー</th><th class="n">時間</th><th class="n">射程（マス）</th></tr>'
+    + Object.keys(TYPES).map(k => `<tr><td style="white-space:nowrap"><img src="${iconUrl(k)}" alt="" style="width:16px;height:16px;vertical-align:-3px;background:#16213d;border-radius:4px"> <b>${TYPES[k].name}</b></td><td class="n">${normalTime(k)}</td><td class="n">${TYPES[k].range}</td></tr><tr class="d"><td colspan="3">${phr(TYPE_MID[k])}</td></tr>`).join('') + '</table>';
+  setHtml(pw, ph);   // はたらきは名前の下の行に（横に並べると列が狭く、文が「、」から始まる行ができた）
 }
 // 能力ありのとき、株の札に会社の能力を出す（名前は札に、中身は長押しの吹き出しに）
 const powerLine = id => POWERS && id !== CENTRAL ? `<br><span class="pw">${phr(POWER[id].name)}</span>` : '';
 const powerTip = id => POWERS && id !== CENTRAL ? `。能力：${POWER[id].desc}` : '';
+// 参加者には様子が1秒に10回届き、そのたびに呼ばれる。中身が変わったときだけ差し替える（全部を作り直すと、遅いスマホで描き直しが追いつかない。#253）
 function renderMarket() {
-  const el = document.getElementById('market'), el2 = document.getElementById('myCards'); el2.innerHTML = ''; if (AUTO) { el.innerHTML = ''; return; }
+  const a = document.createElement('div'), b = document.createElement('div');
+  buildMarket(a, b);
+  [['market', a], ['myCards', b]].forEach(([id, d]) => {
+    const el = document.getElementById(id), sig = d.innerHTML;
+    if (el.sig === sig) return;
+    el.sig = sig; el.replaceChildren(...d.childNodes);
+  });
+}
+// 参加者が押した札に、ホストの返事が届くまで印を付ける（届くと、中身が変わって作り直される。#253）
+document.getElementById('tabBody').addEventListener('click', ev => {
+  const b = ev.target.closest('.sgrid .btn'); if (!b || !isClient() || !(G.taking || G.exchanging || G.discarding)) return;
+  b.classList.add('sent'); setTimeout(() => b.classList.remove('sent'), 1500);
+});
+function buildMarket(el, el2) {
+  if (AUTO) return;
   const tk = G.taking && G.taking.p === me(), ex = G.exchanging && G.exchanging.p === me(), dc = G.discarding && G.discarding.p === me();
-  el.innerHTML = '';
   // 見出し1行＋同じ大きさの札のマス目、の形で並べる
   const grid = (head, items, to = el) => {   // to：場札（el）か、手札の株券（el2）
     if (head) to.insertAdjacentHTML('beforeend', `<div class="shead">${head}</div>`);
@@ -3642,24 +3666,28 @@ function renderLayout() {
   if (pickHand && !lastPick.h) tab = 'hand';
   if (!pickStock && lastPick.s && G.actor !== me() && tab === 'hand') tab = null;
   if (G.actor !== me() || G.over || tab === 'hand') handWait = null;
-  lastActor = G.actor; lastPick = { s:pickStock, h:pickHand };
+  if (G.over && !lastPick.over && !G.replay) tab = null;   // 終わったら引き出しを閉じる（「終わりました」の案内とボタンが隠れるため。#254）
+  lastActor = G.actor; lastPick = { s:pickStock, h:pickHand, over:G.over };
   document.querySelectorAll('#stabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === tab); b.setAttribute('aria-selected', b.dataset.tab === tab); });
   [['gHand', 'hand'], ['gPw', 'pw']].forEach(([id, t]) => document.getElementById(id).classList.toggle('hide', tab !== t));
   document.getElementById('side').classList.toggle('open', !!tab);
   markHand();
-  if (innerWidth < 960 && G.started && !document.body.classList.contains('replay') && Math.abs(BASE_H() - baseH) > 6) { resize(); G.boardDirty = true; }
+  if (innerWidth < 960 && G.started && !document.body.classList.contains('replay') && (Math.abs(BASE_H() - baseH) > 6 || Math.abs(viewH() - fitH) > 1)) { resize(); G.boardDirty = true; }
   placeSide();
 }
 // 引き出しの位置：スマホは盤の上の端から、PC は会社の表の下から（右の列と同じ左の端・同じ幅。#213）。下は画面の下の端まで（中身が多いときは、引き出しの中でスクロール）
 function placeSide() {
   const sd = document.getElementById('side'), wide = innerWidth >= 960;
   const top = Math.max(4, Math.round(wide ? document.getElementById('gPrice').getBoundingClientRect().bottom + 8 : document.getElementById('cvBox').getBoundingClientRect().top));
-  sd.style.top = top + 'px'; document.getElementById('tabBody').style.maxHeight = (innerHeight - top - 6) + 'px';
+  sd.style.top = top + 'px'; document.getElementById('tabBody').style.maxHeight = (viewH() - top - 6) + 'px';
   if (wide) { const c = document.getElementById('colR').getBoundingClientRect(); sd.style.left = Math.round(c.left) + 'px'; sd.style.width = Math.round(c.width) + 'px'; } else sd.style.left = sd.style.width = '';
   fitNames();
 }
 // タイルの名前が枠に入りきらないときは、入るまで字を小さくする（375幅で「ファイアウォール」の終わりが切れていた。#206）
 function fitNames() {
+  // 手札・欄の幅・字の大きさが前と同じなら、測り直さない（1秒に10回測ると、遅いスマホで画面が固まる。#253）
+  const tb = document.getElementById('tabBody'), fs = tb.clientWidth + '|' + innerWidth + '|' + (renderHand.n || 0);
+  if (fitNames.sig === fs) return; fitNames.sig = fs;
   // 字間を詰め、それでも入らない名前があれば、手札の絵をそろって外す。まだ入らなければ字を小さくする（10px まで）。それでも入らない狭い画面（幅320など）は、名前を2行に折る
   const over = n => n.scrollWidth > n.clientWidth + 1, ns = [...document.querySelectorAll('#tabBody .tile .nm')];
   document.getElementById('tabBody').classList.remove('noic'); ns.forEach(n => n.style.cssText = '');
@@ -3753,7 +3781,7 @@ function act(pid, a) {
 // ===== 選択の画面 =====
 function modal(html, buttons) {
   document.body.classList.remove('ttl');
-  const box = document.getElementById('mbox'); box.innerHTML = html + '<div class="row"></div>';
+  const box = document.getElementById('mbox'); box.dataset.res = ''; box.innerHTML = html + '<div class="row"></div>';
   const row = box.querySelector('.row');
   buttons.forEach(([t, f, color]) => { const b = document.createElement('button'); b.className = 'btn'; b.textContent = t; if (color) b.style.borderColor = color; b.onclick = () => { document.getElementById('modal').style.display = 'none'; f(); }; row.appendChild(b); });
   document.getElementById('modal').style.display = 'flex';
@@ -4059,7 +4087,16 @@ document.addEventListener('pointerup', () => clearTimeout(tipTimer));
 document.addEventListener('scroll', hideTip, true);
 
 // 結果を閉じて、盤や会社のタブを見られる（「もう一度」だけだと、閉じると始めの画面に戻っていた。ユーザー）。下の「結果を見る」でまた開く
-function showResult() { modal(`<h3>${G.lives > 0 ? '最終決算' : '全員の負け'}</h3><pre style="white-space:pre-wrap">${esc(G.result)}</pre>`, [['盤と会社を見る', () => { document.getElementById('modal').style.display = 'none'; }], ...(isClient() || G.replay ? [] : [['もう一度', () => playAgain()]])]); }
+function showResult() { modal(`<h3>${G.lives > 0 ? '最終決算' : '全員の負け'}</h3><pre style="white-space:pre-wrap">${esc(G.result)}</pre>`, [['盤と会社を見る', () => { document.getElementById('modal').style.display = 'none'; }], ...(isClient() || G.replay ? [] : [['もう一度', () => playAgain()]]), ...(G.replay ? [] : [[titleLabel(), endToTitle]])]);
+  // 窓の外を押しても閉じる。押した所に下のボタンがあれば、そのボタンも押したことにする（窓が前にある間、下のボタンを押せなかった。#254）
+  document.getElementById('mbox').dataset.res = '1'; }
+document.getElementById('modal').addEventListener('click', ev => {
+  if (ev.target.id !== 'modal' || document.getElementById('mbox').dataset.res !== '1') return;
+  hideModal(); const b = document.elementFromPoint(ev.clientX, ev.clientY), e = b && b.closest('#turn [data-end]'); if (e && e.dataset.end !== 'result') e.click();
+});
+// 終わったあとにタイトルへ戻る（#254）。記録を保存している途中なら、済んでから戻る。保存できなかったときは戻らず、保存のほうの案内を残す
+const titleLabel = () => isClient() ? '部屋を出て、タイトルに戻る' : 'タイトルに戻る';
+function endToTitle() { const s = G.repo && G.repo.saving; if (s) s.then(ok => { if (ok) toTitle(); }); else toTitle(); }
 // メニュー：最初からやり直す・タイトルに戻る（通信で遊ぶとき、読み込み直すと部屋から出てしまうため。ユーザー）
 const isHost = () => !!(G.net && G.net.role === 'host'), isClient = () => !!(G.net && G.net.role === 'client');
 // 終わったあとの「もう一度」：ホストは同じ部屋のままやり直す。1人で遊ぶときは、設定を選び直せるようにタイトルへ戻る
@@ -4069,7 +4106,7 @@ function resetG() {
   for (const k of Object.keys(G)) delete G[k];
   Object.assign(G, JSON.parse(G0));
   if (net) G.net = net;
-  G.boardDirty = true; lastTileCount = -1; shownChoice = 0; peeking = false; paused = false; cpuTimer = 0; lastActor = null; handWait = null; branchMemo = null; fpCache = null; printedMemo.k = null;
+  G.boardDirty = true; lastTileCount = -1; stateKey = ''; shownChoice = 0; peeking = false; paused = false; cpuTimer = 0; lastActor = null; handWait = null; branchMemo = null; fpCache = null; printedMemo.k = null;
   document.getElementById('backChoice').style.display = 'none'; document.getElementById('pauseOv').style.display = 'none';
 }
 function restartGame() {
@@ -4096,7 +4133,7 @@ function showMenu() {
   const ask = (html, yes, f) => modal(html, [[yes, f, '#7cf9ff'], ['やめる', showMenu]]);
   const playing = G.started && !G.over && !G.replay;
   const restart = ['最初からやり直す', () => ask(`<h3>最初からやり直す</h3><p>${playing ? '今のゲームをやめて、' : ''}${isHost() ? '同じ部屋、同じ参加者、同じ設定で、' : '同じ設定で、'}新しいゲームを始めます。</p>`, 'やり直す', restartGame)];
-  const title = [isClient() ? '部屋を出て、タイトルに戻る' : 'タイトルに戻る', () => ask('<h3>タイトルに戻る</h3>' + (!playing ? '<p>タイトルの画面に戻ります。</p>'
+  const title = [titleLabel(), () => ask('<h3>タイトルに戻る</h3>' + (!playing ? '<p>タイトルの画面に戻ります。</p>'
     : isHost() ? '<p>タイトルの画面に戻ると、この部屋は閉じます。</p><p>今のゲームは、タイトルの「部屋を開き直す」を押すと、同じ参加者で続きから遊べます。</p>'
     : isClient() ? '<p>部屋を出て、タイトルの画面に戻ります。あなたの席は、CPU が代わりに遊びます。</p><p>タイトルの「部屋に戻る」を押すと、同じ席に戻れます。</p>'
     : '<p>タイトルの画面に戻ります。</p><p>今のゲームは、タイトルの「続きから」を押すと、最後に終わったWAVEのあとから遊べます。</p>'), 'タイトルに戻る', toTitle)];
@@ -4163,8 +4200,10 @@ function netHostTick(dt) {
   n.fx = [];
 }
 // 参加者：届いた様子を写す
-let lastTileCount = -1;
+let lastTileCount = -1, stateKey = '';
 function applyState(m) {
+  // 前の様子から、時計とウイルスの細かい位置のほかに変わりがなければ、数字と盤だけを描き直す（1秒に10回、全部を描き直すと、遅いスマホで追いつかない。#253）
+  const sk = JSON.stringify({ ...m, sn:0, fx:0, beams:0, waveTimer:0, enemies:m.enemies.map(e => [e[0], e[6], e[7]]), players:m.players.map(o => ({ ...o, clock:0 })) }), same = sk === stateKey; stateKey = sk;
   G.tiles = {}; m.tiles.forEach(([x, y, type, lv]) => G.tiles[key(x, y)] = { type, x, y, lv, cool:0 });
   if (m.tiles.length !== lastTileCount) { lastTileCount = m.tiles.length; G.dist = distanceField(); }
   G.owner = m.owner; m.cos.forEach(([a, k, am], i) => { G.cos[i].active = !!a; G.cos[i].kills = k; G.cos[i].aim = Array.isArray(am) && Object.hasOwn(ENEMY, am[1]) ? { p:+am[0], type:am[1] } : null; });
@@ -4193,7 +4232,7 @@ function applyState(m) {
     if (f === 'sfx') sfx(a[0], a[1] === null ? undefined : a[1] * S);
   }
   if (m.over && !G.over) { G.over = true; G.result = m.result; renderAll(); showResult(); return; }
-  renderAll();
+  if (same) { G.boardDirty = true; renderTop(); } else renderAll();
 }
 // ホスト：部屋を作り、参加の申し込みを受ける
 function hostLobby(n, hostName) {
