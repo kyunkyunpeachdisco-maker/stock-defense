@@ -222,7 +222,7 @@
 <body>
 <div id="wrap"><div id="colL">
   <div id="top">
-    <span id="wave" class="big" data-tip="いま何回目のWAVEか。WAVEとWAVEの間に、全員が順番に行動します"></span>
+    <span id="wave" class="big" data-tip="いま何回目のWAVEかを表示します。WAVEとWAVEの間に、全員が順番に行動します"></span>
     <span id="life" class="big" data-tip="全員で共有するライフ。ウイルスが出口に着くと減り、0になると全員の負けです"></span>
     <span id="money" class="big" data-tip="あなたの所持金。株券を公開するときに払います。ゲームが終わったとき、所持金がいちばん多い人が勝ちます"></span>
     <span class="note" id="setupNote"></span>
@@ -248,7 +248,7 @@
   <div id="hand"></div>
   <div id="acts">
     <button class="btn" id="place" disabled>このタイルを置く</button>
-    <button class="btn" id="swap">タイルを捨てて引き直す（時間1）</button>
+    <button class="btn" id="swap">タイルを1枚引き直す（時間1）</button>
     <button class="btn" id="renewBtn" style="display:none"></button>
     <button class="btn" id="redrawBtn" style="display:none"></button>
     <button class="btn" id="removeBtn" style="display:none">取り除く（時間2）</button>
@@ -347,7 +347,7 @@ const TYPE_MID = {
   scan:'遠くのウイルスを、強い1発で撃ちます。次に撃つまでの間隔は長いです。',
   burst:'撃ったウイルスのまわりにいるウイルスにも、同時にダメージを与えます。',
   lure:'射程に入ったウイルスの一部を、自分の前までおびき寄せます。',
-  vortex:'射程の中でウイルスが倒れるたびに力をためて、同じ会社のタワーに送ります。力を受け取ったタワーは、次の1発の威力が4倍になります。',
+  vortex:'射程の中でウイルスが倒れるたびに力をためて、同じ会社のタワーに送ります。力を受け取ったタワーは、次の1発の威力が4倍になり、まわりのウイルスにも当たります。',
 };
 // 説明（画面で長押し・カーソルを合わせると出る）
 const TYPE_DESC = {
@@ -357,7 +357,7 @@ const TYPE_DESC = {
   scan:'遠くのウイルスを、強い1発で撃つ。次に撃つまでの間隔が長い',
   burst:'撃ったウイルスのまわりにいるウイルスにも、同時にダメージを与える。群れに強い',
   vortex:'広い射程の中でウイルスが倒れるたびに力をためて、同じ会社のタワーに送る。力を受け取ったタワーは、次の1発の威力が4倍になり、まわりのウイルスにも当たる。強化すると早くたまる',
-  lure:'射程に入ったウイルスを、3割の確率で自分の前までおびき寄せる（同時に2体まで。強化で増える）。寄ってきたウイルスは、そこから別の道を通って出口へ向かう。自分の会社のタワーの前を通らせるのに使う',
+  lure:'射程に入ったウイルスを、3割の確率で自分の前までおびき寄せる（同時に2体まで。強化で増える）。寄ってきたウイルスは、そこから別の道を通って出口へ向かう。ねらった会社のタワーの前を通らせるのに使う',
 };
 // ?nolure でハニーポットなし（比べる用。抜いた分はノードにする）
 const MIX = PARAMS.has('nolure') ? [['node', .32], ['av', .24], ['fw', .15], ['scan', .15], ['burst', .14]] : [['node', .22], ['av', .22], ['fw', .15], ['scan', .14], ['burst', .13], ['lure', .08], ['vortex', .06]];
@@ -374,8 +374,8 @@ const PW = { rapid:.75, splash:.5, link:.1, range:.4, slow:.2, pierce:1.4, fame:
 (PARAMS.get('pw') || '').split(',').filter(Boolean).forEach(x => { const [k, v] = x.split(':'); PW[k] = +v; });
 const POWER = [
   { name:'速く撃つ', desc:'この会社のタワーは、次の弾を撃つまでの間隔が25%短い' }, { name:'まわりにも当たる', desc:'この会社のタワーの弾は、当たったウイルスのすぐ近くにいるウイルスにも、半分のダメージを与える' },
-  { name:'隣接する仲間が多いほど強い', desc:'隣接するシナプスのタワー1つにつき、威力が10%上がる（3つまで。最大30%）' }, { name:'射程が長い', desc:'この会社のタワーは、射程が0.4マス長い' },
-  { name:'当てたウイルスを遅くする', desc:'この会社のタワーの弾が当たったウイルスは、少しの間、動きが20%遅くなる。遅くなっているウイルスをほかの会社のタワーが倒したときは、倒した数をその会社と半分ずつ分ける' }, { name:'硬い・大きいウイルスに強い', desc:'この会社のタワーは、「硬い」ウイルスと「大きい」ウイルスに、1.4倍のダメージを与える' },
+  { name:'隣接する仲間が多いほど強い', desc:'この会社のタワーは、隣接する同じ会社のタワー1つにつき、威力が10%上がる（3つまで。最大30%）' }, { name:'射程が長い', desc:'この会社のタワーは、射程が0.4マス長い' },
+  { name:'当てたウイルスを遅くする', desc:'この会社のタワーの弾が当たったウイルスは、少しの間、動きが20%遅くなる。遅くなっているウイルスをほかの会社のタワーが倒したときは、倒した数を関わった会社で等分する' }, { name:'硬い・大きいウイルスに強い', desc:'この会社のタワーは、「硬い」ウイルスと「大きい」ウイルスに、1.4倍のダメージを与える' },
   { name:'株価が上がりやすい', desc:'この会社は、倒したウイルスの数を1.1倍に数える' },
 ];
 const hasPower = (id, n) => POWERS && id === n;
@@ -411,7 +411,7 @@ const wallCol = (x, gaps) => Array.from({ length:ROWS }, (_, y) => [x, y]).filte
 const COURSES = [
   // 壁なし（エリアに置けるので、広い場所に自分で迷路を作る。Desktop Tower Defense と同じ形）。
   // 前は縦の壁3本を置いていた：wall:[...wallCol(3, [2, 10, 11]), ...wallCol(6, [0, 6, 12]), ...wallCol(9, [2, 3, 9])]
-  { name:'ゲートウェイ', hpMul:.97, note:'左の入口から右の出口へウイルスが進む、基本の盤',
+  { name:'ゲートウェイ', hpMul:.97, note:'基本の盤面で、左の入口から右の出口へウイルスが進む',
     entrances:[[0, 6], [0, 7]], exit:[11, 6],
     block:[], fast:[[1, 6], [1, 7], [2, 6]], heal:[[10, 5], [10, 6]] },
   { name:'はさみうち', hpMul:1, early:.7, note:'入口が左上と左下の2か所で、ウイルスは両方から来る。群れのウイルスが多い',
@@ -720,17 +720,17 @@ function ghFetch(url, opt = {}) {
 }
 function ghWhy(res) {
   const s = res.status, link = kgViaLink();
-  if (s === 401 && link) return 'キー・ターミナルの GitHub 連携が使えなくなっています。「保存先の設定」から、キー・ターミナルで連携を確かめてください';
+  if (s === 401 && link) return 'キー・ターミナルの GitHub 連携が使えなくなっています。「保存先の設定」から、キー・ターミナルで連携をやり直してください';
   if (s === 401) return 'トークンが正しくないか、期限が切れています。「保存先の設定」から、キー・ターミナルでトークンを入れ直してください';
-  if ((s === 403 || s === 429) && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub の回数の上限に達しました。しばらく待ってから押してください';
-  if (s === 403 && link) return '連携では、このリポジトリに書き込めません。キー・ターミナルで、保存先にこのリポジトリを選んであるかを確かめてください';
-  if (s === 403) return 'このトークンには書き込む権限がありません。トークンの「Contents」が「Read and write」か、保存先のリポジトリを選んであるかを確かめてください';
-  if (s === 404 && link) return 'リポジトリが見つかりません。キー・ターミナルで、保存先にこのリポジトリを選んであるかを確かめてください';
-  if (s === 404) return 'リポジトリが見つかりません。owner/repo の綴りと、トークンの「Only select repositories」でそのリポジトリを選んだかを確かめてください';
-  if (s === 409 || s === 422) return 'リポジトリが受け付けませんでした。もう一度押してください';
-  return 'GitHub が受け付けませんでした。しばらく待ってから、もう一度押してください';   // 状態の番号は出さない（#165）
+  if ((s === 403 || s === 429) && res.headers.get('x-ratelimit-remaining') === '0') return 'GitHub の利用回数の上限に達しました。しばらく待ってから、もう一度試してください';
+  if (s === 403 && link) return 'GitHub 連携では、このリポジトリに書き込めません。キー・ターミナルで、保存先にこのリポジトリが選ばれていなければ選んでください';
+  if (s === 403) return 'このトークンには書き込む権限がありません。トークンの「Contents」を「Read and write」にして、対象に保存先のリポジトリを選んでください';
+  if (s === 404 && link) return 'リポジトリが見つかりません。キー・ターミナルで、保存先にこのリポジトリが選ばれていなければ選んでください';
+  if (s === 404) return 'リポジトリが見つかりません。owner/repo の綴りを見直すか、トークンの「Only select repositories」でそのリポジトリを選んでください';
+  if (s === 409 || s === 422) return 'リポジトリが受け付けませんでした。もう一度試してください';
+  return 'GitHub が受け付けませんでした。しばらく待ってから、もう一度試してください';   // 状態の番号は出さない（#165）
 }
-const OFFLINE = '通信できませんでした。ネットにつながっているか確かめてください';
+const OFFLINE = '通信できませんでした。インターネットの接続を見直して、もう一度試してください';
 // 初回の保存で、データリポジトリの一番上に案内（CLAUDE.md）を作る。すでにあれば書かない（GET が 404 のときだけ PUT）。失敗しても保存は成功のまま
 const REPO_GUIDE = `# Stock Defenders／ウォール街の防衛者たちの対戦記録
 
@@ -806,13 +806,13 @@ async function ensureRepoGuide(repo, pat) {
 const repoGame = () => G.repo || (G.repo = {});
 function saveRecordToRepo(auto) {
   // 部屋の対局は、終わったときにホストが決めた1つの端末だけが保存する（同じ局が二重に入らないように）
-  if (isClient() && !clientSaves()) { repoMsg(G.recSaver ? `この局の記録は、${G.recSaver.name}の端末が保存します` : '参加した端末には、この局の記録がありません。部屋を作った人（ホスト）の端末で保存してください', true); return Promise.resolve(false); }
-  if (isHost() && G.over && G.recSaver && G.recSaver.seat !== 0) { repoMsg(`この局の記録は、${G.recSaver.name}の端末が保存します`, true); return Promise.resolve(false); }
+  if (isClient() && !clientSaves()) { repoMsg(G.recSaver ? `この対局の記録は、${G.recSaver.name}の端末が保存します` : '参加した端末には、この対局の記録がありません。部屋を作った人（ホスト）の端末で保存してください', true); return Promise.resolve(false); }
+  if (isHost() && G.over && G.recSaver && G.recSaver.seat !== 0) { repoMsg(`この対局の記録は、${G.recSaver.name}の端末が保存します`, true); return Promise.resolve(false); }
   const { repo, pat } = repoConn();
   if (!repo || !pat) { if (!auto) showRepoSettings(); return Promise.resolve(false); }
   const gm = repoGame();
   if (gm.saving) { if (auto) gm.again = true; return gm.saving; }   // 途中の保存の最中に終わったら、済んでから終わりの記録も保存する
-  if (G.over && gm.saved) { if (!auto) repoMsg(`この局はもう保存してあります<br><span class="note">${gm.saved}</span>`); return Promise.resolve(true); }
+  if (G.over && gm.saved) { if (!auto) repoMsg(`この対局の記録はもう保存してあります<br><span class="note">${gm.saved}</span>`); return Promise.resolve(true); }
   gm.saving = putRecord(gm, repo, pat).finally(() => {
     gm.saving = null; if (G.repo === gm) renderTurn();
     if (gm.again && G.repo === gm && G.over && !gm.saved) { gm.again = false; saveRecordToRepo(true); }
@@ -835,7 +835,7 @@ async function putRecord(gm, repo, pat) {
     repoMsg(`${repo} に保存しました<br><span class="note">${path}</span>`);
     return true;
   } catch (e) {
-    repoMsg('保存できませんでした。' + (e.name === 'AbortError' ? 'GitHub から30秒たっても応答がありませんでした（保存されたかどうか分かりません）。もう一度押すと、別のファイルとして保存します' : OFFLINE), true);
+    repoMsg('保存できませんでした。' + (e.name === 'AbortError' ? 'GitHub から30秒たっても応答がありませんでした（保存されたかどうか分かりません）。もう一度保存すると、別のファイルとして保存します' : OFFLINE), true);
     return false;
   }
 }
@@ -845,7 +845,7 @@ function afterRepoSave(f) {
   if (!gm || !gm.saving) { f(); return; }
   gm.saving.then(ok => {
     if (ok) { f(); return; }
-    const el = document.getElementById('repoMsg'); repoMsg(el.innerHTML + '<br>「もう一度」をもう一度押すと、保存せずに始め直します', true);
+    const el = document.getElementById('repoMsg'); repoMsg(el.innerHTML + '<br>そのまま「もう一度」を押すと、保存せずに始め直します', true);
   });
   repoMsg('記録を保存しています…。済んだら始め直します');
 }
@@ -916,7 +916,7 @@ function paintRepoStatus() {
     t = info && info.via === 'link' ? `キー・ターミナルの GitHub 連携で使えます：${c.repo}` : `キー・ターミナルで登録済み：${c.repo}（${kgExpires(info ? info.expires : '')}）`;
   } else {
     t = window.keygate ? '' : 'キー・ターミナルを読み込めませんでした。';
-    if (a.repo && a.pat) t += `この端末のアプリに前から保存してある値で動いています（${a.repo}）。` + (window.keygate ? 'キー・ターミナルで取り込むと、期限も表示されます。' : '');
+    if (a.repo && a.pat) t += `この端末のアプリに前から保存してある設定で動いています（${a.repo}）。` + (window.keygate ? '' : '');
     else t += '未登録：キー・ターミナルで、記録を置くリポジトリとトークンを登録すると、保存できます。';
   }
   el.textContent = t;
@@ -935,9 +935,9 @@ function repoRecvByHash(back) {
 addEventListener('hashchange', () => repoRecvByHash());
 // つないだとき：リポジトリに届くかだけ確かめる（書けるかどうかは、保存したときに分かる）
 async function checkRepo(repo, pat) {
-  repoMsg('リポジトリを確かめています…');
-  try { const r = await ghFetch(ghApi(repo, ''), { headers:ghHeaders(pat) }); repoMsg(r.ok ? `${repo} につなぎました` : 'つなげませんでした。' + ghWhy(r), !r.ok); }
-  catch (e) { repoMsg('つなげませんでした。' + (e.name === 'AbortError' ? 'GitHub から応答がありませんでした。通信を確かめてください' : OFFLINE), true); }
+  repoMsg('リポジトリにつないでいます…');
+  try { const r = await ghFetch(ghApi(repo, ''), { headers:ghHeaders(pat) }); repoMsg(r.ok ? `${repo} につながりました` : 'つなげませんでした。' + ghWhy(r), !r.ok); }
+  catch (e) { repoMsg('つなげませんでした。' + (e.name === 'AbortError' ? 'GitHub から応答がありませんでした。インターネットの接続を見直して、もう一度試してください' : OFFLINE), true); }
 }
 
 function setup() {
@@ -1109,7 +1109,7 @@ function canPlaceAt(t, x, y) {
   for (const e of G.enemies) if (e.cell === k || e.next === k || d[cellIdx(e.cell)] < 0) return { ok:false, wait:true, why:'ウイルスが通っている' };   // 敵が通り過ぎれば置ける
   const cos = new Set(neighbors(x, y).map(([a, b]) => G.owner[key(a, b)]).filter(o => o !== undefined));
   const safe = [...cos].filter(id => coSize(id) >= SAFE);
-  if (safe.length >= 2) return { ok:false, dead:true, why:`タイルが${SAFE}枚以上の会社どうしはつなげない` };
+  if (safe.length >= 2) return { ok:false, dead:true, why:`タイルが${SAFE}枚以上の会社どうしはつなげられない` };
   // 会社の大きさの上限：置くとつながるかたまりの大きさが上限を超えるなら置けない（盤が広がれば上限も上がるので、ずっと置けないとは限らない）
   if (CO_CAP && cos.size && groupOf(x, y, { ...G.tiles, [k]: { type:t.type } }).length > coCap()) return { ok:false, why:`会社が大きくなりすぎる（${coCap()}枚まで）` };
   return { ok:true };
@@ -1166,7 +1166,7 @@ const normalTime = type => TYPES[type].time + CELL_EXTRA;   // 札に出すふ�
 const placeTime = (t0, x, y) => TYPES[t0.type].time + (CELL_EXTRA && (x !== t0.x || y !== t0.y) ? CELL_EXTRA : 0);
 function spend(p, time) { p.t += time; p.order = ++G.seq + 100; }
 // ?carry=full（持ち越しの上限なしの前の形）のときだけ：この手で線を1人ぶん以上越えると、次の波は一度も手番が来ないので、打つ前にボタンに出す
-const skipWarn = time => PARAMS.get('carry') === 'full' && me() && me().t + time >= G.limit + budget() ? '・次のWAVEは手番なし' : '';
+const skipWarn = time => PARAMS.get('carry') === 'full' && me() && me().t + time >= G.limit + budget() ? '・次のWAVEは行動なし' : '';
 function waveActive() { return G.spawnQueue.length > 0 || G.enemies.length > 0; }
 
 // 2人のときだけ：タイルを置いたあと、任意で手札のタイルを1枚入れ替えられる（ユーザー）。入れ替えたタイルは山の底へ。
@@ -1231,7 +1231,7 @@ function removeTile(k, why) {
     if (!groups.length || groups[0].length < 2) {
       (groups[0] || []).forEach(x => delete G.owner[x]);
       const co = G.cos[id]; co.active = false; co.kills = 0; G.stats.dissolved = (G.stats.dissolved || 0) + 1;
-      log(`${co.name}のタイルがなくなり、盤から消えた`);
+      log(`${co.name}のタイルがなくなり、盤面から消えた`);
     } else if (groups.length > 1) { G.stats.splits = (G.stats.splits || 0) + 1; log(`${G.cos[id].name}が分かれた。小さい方のタイルは消えた`); }
   }
   G.dist = distanceField();
@@ -1358,7 +1358,7 @@ function mergeChain(placer, survivor, absorbed, done) {
         p.shares[id] -= got * 2; returnCards(id, got * 2); p.shares[survivor] += got;
         if (sell) { p.money += sell * pr; earn(p, '合併の売却', sell * pr); p.shares[id] -= sell; returnCards(id, sell); (G.mergeLog = G.mergeLog || []).push({ wave:G.wave, pid:p.id, id, n:sell, pr }); }
         recEv({ k:'mergeShares', p:p.id, co:id, sv:survivor, sell, swap:got * 2, got, keep:p.shares[id], price:pr });
-        log(`${p.name}：${co.name}の株券を` + [sell ? `${sell}枚売った` : '', got ? `${got * 2}枚を${sv.name}の株券${got}枚と交換した` : '', p.shares[id] ? `${p.shares[id]}枚持ち続ける` : ''].filter(Boolean).join('、'));
+        log(`${p.name}：${co.name}の株券は` + [sell ? `${sell}枚売った` : '', got ? `${got * 2}枚を${sv.name}の株券${got}枚と交換した` : '', p.shares[id] ? `${p.shares[id]}枚持ち続ける` : ''].filter(Boolean).join('、'));
         next();
       };
       const n = p.shares[id], maxPairs = Math.min(Math.floor(n / 2), availOf(survivor));
@@ -1629,7 +1629,7 @@ function forkDefense(dist, towers) {
 // 次の波の中身を見る（暫定で全員。?ahead=0 で前の形。CPU だけの局：負ける見込みが 7〜13% のまま、硬い敵が出はじめる6波目に5〜11点抜かれて負け。
 // 全員 CPU の200局ずつで、守りきる割合が 87.5% → 93.5%、残りライフが +0.8。点数はほぼ同じ）：
 // 敵の体力を、その波に出る種類の割合で均す。届いたときに減るライフが多い敵（硬い・ボス）は重く見る。5波目までは今までと同じ数（1.15）になる
-const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.128'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
+const APP_VER = (v => (v.startsWith('__') ? 'dev' : v))('v0.1.129'); // 記録に押す版の番号。リリースのとき、release.yml がタグの名前（v0.1.102 など）に置き換える。手で上げない（#159）
 // 吸収された会社の公開株は残せない（暫定。?keep=1 で前の形＝アクワイアどおり持ち続けられる。ユーザー：同じ1枚を残して、建て直して合併するたびに払わずに1人だけの株主になれた。1局で4回）：
 // 売るか、2枚を残る会社の1枚に交換するかだけ。交換で余った1枚は売る。手札の株は今までどおり手札に残る（使えば減る）
 const KEEP_OK = PARAMS.get('keep') === '1';
@@ -2361,7 +2361,7 @@ function swapTile(p, idx) {
   const t = p.hand.splice(idx, 1)[0];
   if (G.bag.length) { p.hand.push(G.bag.pop()); G.bag.unshift(t); } else p.hand.push(t);
   spend(p, 1);
-  log(`${p.name}：どの行動もできないので、タイルを1枚捨てて引き直した（時間1）`);
+  log(`${p.name}：どの行動もできないので、タイルを1枚引き直した（時間1）`);
 }
 function replaceDead(p) {
   p.hand.forEach((t, i) => { if (canPlace(t).dead && G.bag.length) { p.hand[i] = G.bag.pop(); } });
@@ -2428,7 +2428,7 @@ function setAim(p, id, type) {
   const co = G.cos[id]; if (aimOf(co) === type) return;
   co.aim = type ? { p:p.id, type } : null;
   rec(p, 'aim', { co:id, aim:type });   // 記録（v5）：指定を変えた手。aim は種類か null（どの種類も優先しない）
-  log(`${p.name}：${co.name}のタワーが、${type ? `「${ENEMY[type].name}」のウイルスを優先して撃つ` : 'どの種類のウイルスも優先しない'}ことにした`);
+  log(`${p.name}：${co.name}のタワーが、${type ? `「${ENEMY[type].name}」ウイルスを優先して撃つ` : 'どの種類のウイルスも優先しない'}ことにした`);
 }
 function cpuAim(p) {
   const list = G.nextWave && G.nextWave.n === G.wave + 1 ? G.nextWave.list : [], type = AIM_CPU.find(t => list.includes(t)) || null;
@@ -2510,9 +2510,9 @@ function expandCheck() {
   G.bag = shuffle([...G.bag, ...opened]);
   G.dist = distanceField(); G.wormNext = PARAMS.get('expandworm') === '0' ? 0 : 2;   // 広がった直後の波にワームが2体（?expandworm=0 でなし）
   G.stats.expanded = (G.stats.expanded || 0) + 1;
-  announce('都市が広がった', '次のWAVEにはワームが来る');
+  announce('街が広がった', '次のWAVEにはワームが来る');
   for (const [x, y] of ENTRANCES) { shock(...center(x, y), 3); burst(...center(x, y), '#ff6bd6', 40, 2); }
-  log('都市が広がった。新しい場所にタイルを置ける。次のWAVEにはワームが来る');
+  log('街が広がった。新しい場所にタイルを置ける。次のWAVEにはワームが来る');
 }
 function waveTick(dt) {
   if (G.over) return;
@@ -2558,7 +2558,7 @@ function waveTick(dt) {
     if (a && !a.cpu) {
       if (a.clock === undefined) a.clock = FIRST_WAIT;
       if (!NO_LIMIT) a.clock -= dt / FF;   // 考える時間は、早回ししても本当の秒で減る
-      if (a.clock <= 0 && !G.busy && !G.choosing) { a.t = Math.max(a.t, G.limit); G.selected = null; G.menu = null; log(`${a.name}：持ち時間が切れたので、このWAVEの手番は終わり`); renderAll(); }
+      if (a.clock <= 0 && !G.busy && !G.choosing) { a.t = Math.max(a.t, G.limit); G.selected = null; G.menu = null; log(`${a.name}：持ち時間が切れたので、次のWAVEが終わるまで行動できなくなった`); renderAll(); }
     }
     // 株を選ぶ・替える・捨てる・会社を選ぶなどの途中は待つ（最後のタイルを置いて株を選んでいる間に波が来ていた。ユーザー）
     const picking = G.busy || G.choosing || G.taking || G.exchanging || G.discarding || G.swapping;
@@ -2612,7 +2612,7 @@ function enemyTick(dt) {
   for (const e of G.enemies) if (e.leak) {
     { const k2 = e.lureBy ? 'luredLeaked' : 'plainLeaked'; G.stats[k2] = (G.stats[k2] || 0) + 1; const lt = G.stats.leakType = G.stats.leakType || {}; lt[e.type] = (lt[e.type] || 0) + 1; }
     { const lb = G.stats.leakByEnt = G.stats.leakByEnt || {}; const kk = G.wave + ':' + e.ent; lb[kk] = (lb[kk] || 0) + ENEMY[e.type].life; }
-    G.lives -= ENEMY[e.type].life; G.waveLeaks++; log(`「${ENEMY[e.type].name}」のウイルスが出口に着いた（ライフ −${ENEMY[e.type].life}）`);
+    G.lives -= ENEMY[e.type].life; G.waveLeaks++; log(`「${ENEMY[e.type].name}」ウイルスが出口に着いた（ライフ −${ENEMY[e.type].life}）`);
     burst(e.x, e.y, '#ff4d6d', 50, 2.4); shock(e.x, e.y, 3); G.red = 1; sfx('leak'); shake(8);
     if (G.lives <= 0) { G.lives = 0; finish(false); }
   }
@@ -2751,7 +2751,7 @@ function finish(win) {
   if (G.over) return;
   G.over = true; sfx(win ? 'win' : 'lose'); G.endedAt = Date.now();
   if (!win) { G.standings = recStandings(false); log(loseHead()); G.result = loseResult(); recSnapshot('end'); renderAll(); showResult(); repoAutoSave(); return; }
-  log('最後のWAVEを守りきった。最終決算');
+  log('最後のWAVEを守りきった。最終決算に入る');
   G.final = { price:G.cos.map(co => co.active ? price(co) : 0), shares:G.players.map(q => [...q.shares]), cardsLeft:G.players.map(q => q.cards.length), activeIds:G.cos.filter(c => c.active).map(c => c.id) };
   for (const co of G.cos.filter(c => c.active)) bonuses(co);
   for (const p of G.players) G.cos.forEach(co => { if (co.active) { p.money += p.shares[co.id] * price(co); earn(p, '終わりの売却', p.shares[co.id] * price(co)); } });
@@ -2763,8 +2763,8 @@ function finish(win) {
   const rank = [...G.players].sort((a, b) => b.money - a.money);
   // 結果：順位と、お金の内訳・会社ごとの公開した株（筆頭◎・次点○）も出す（最終ポイントだけだと、なぜその順位か分からなかった。ユーザー）
   const inc = (p, ks) => ks.reduce((a, k) => a + ((p.income || {})[k] || 0), 0);
-  const parts = p => [['終わりのボーナス', inc(p, ['終わりのボーナス'])], ['株の売却', inc(p, ['終わりの売却'])], ['配当', inc(p, DIV_BANK ? ['預かりの配当'] : ['決算の配当'])],
-    ['合併', inc(p, ['合併のボーナス', '合併の売却'])], ['投資信託', inc(p, ['投資信託の売却'])], ['払った', inc(p, ['払った（会社）', '払った（投資信託）'])]].filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join('、');
+  const parts = p => [['終わりのボーナス', inc(p, ['終わりのボーナス'])], ['株券の売却', inc(p, ['終わりの売却'])], ['配当', inc(p, DIV_BANK ? ['預かりの配当'] : ['決算の配当'])],
+    ['合併', inc(p, ['合併のボーナス', '合併の売却'])], ['投資信託', inc(p, ['投資信託の売却'])], ['公開の支払い', inc(p, ['払った（会社）', '払った（投資信託）'])]].filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join('、');
   const coLines = shareLines(G.final.activeIds, G.final.shares, id => G.final.price[id]);
   const trust = G.players.map((q, i) => `${q.name} ${G.final.shares[i][CENTRAL]}`).join('　');
   // 順位：所持金が同じなら同じ順位（#166）
@@ -3289,12 +3289,12 @@ function renderInfo() {
   // そのとき要るものだけ出す：次の波の中身は波と波の間だけ、決算は次の波のあとのときだけ、前回の決算は次の波が来るまで
   if (G.nextWave && !waveActive()) {
     const cnt = {}; G.nextWave.list.forEach(t => cnt[t] = (cnt[t] || 0) + 1);
-    parts.push(`<span data-tip="次のWAVEで来るウイルス。色はウイルスの種類">次のWAVE ${G.nextWave.n}：` + Object.entries(cnt).map(([t, n]) => `<span style="color:${ENEMY[t].color}">${ENEMY[t].name}${n}</span>`).join(' ') + '</span>');
+    parts.push(`<span data-tip="色はウイルスの種類を表します">次のWAVE ${G.nextWave.n}：` + Object.entries(cnt).map(([t, n]) => `<span style="color:${ENEMY[t].color}">${ENEMY[t].name}${n}</span>`).join(' ') + '</span>');
   }
   const nd = DIVIDEND_WAVES.find(w => w >= Math.max(1, G.wave) && w < WAVES && (w > G.wave || waveActive()));
   const soon = nd ? nd <= G.wave + 1 : G.wave >= WAVES - 1;
-  if (soon) parts.push(nd ? `<span data-tip="このWAVEが終わると、会社ごとに、筆頭に株価の4倍、次点に2倍の配当が出ます">${nd > G.wave ? 'このWAVEのあと決算' : '決算'}</span>` : `<span data-tip="最後のWAVEを守りきると、会社ごとに、筆頭に株価の10倍、次点に5倍のお金が出ます。そのあと、公開した株券を全部売ります">最後のWAVEのあと最終決算</span>`);
-  if (G.lastSettle) parts.push(`<span data-tip="前回の決算でもらった配当">${G.lastSettle}</span>`);
+  if (soon) parts.push(nd ? `<span data-tip="決算のときに、会社ごとに、筆頭に株価の4倍、次点に2倍の配当が出ます">${nd > G.wave ? '次のWAVEのあと決算' : 'このWAVEのあと決算'}</span>` : `<span data-tip="最後のWAVEを守りきると、会社ごとに、筆頭に株価の10倍、次点に5倍のお金が出ます。そのあと、公開した株券を全部売ります">最後のWAVEのあと最終決算</span>`);
+  if (G.lastSettle) parts.push(`<span data-tip="前回の決算で、各プレイヤーがもらった配当です">${G.lastSettle}</span>`);
   setHtml(el, parts.join(''));
 }
 function renderTop() {
@@ -3304,12 +3304,12 @@ function renderTop() {
   { const el = document.getElementById('wave'), mine = me(), n = `WAVE ${G.wave + 1}/${WAVES}`;   // 「次は」「あなたの」は付けない（スマホでもPCでも幅が足りず、末尾が切れたり折り返したりしていた）
     const done = !mine || mine.t >= G.limit || (!NO_LIMIT && (mine.clock ?? FIRST_WAIT) <= 0);
     // 人が遊ぶとき：自分の考える時間はいつも出す。自分の番で減っている間は明るく、ほかの人の番では灰色
-    setHtml(el, G.replay ? '記録を見ています' : G.over ? '終了' : ac ? `WAVE ${G.wave}/${WAVES} 進行中` : G.wave >= WAVES ? '最後のWAVE'
-      : AUTO ? `${n}・あと${Math.ceil(G.waveTimer)}秒`
-      : !nextActor() ? `${n}・あと${Math.max(0, Math.ceil(G.waveTimer))}秒`
-      : done ? `${n}・番は終わり`
+    setHtml(el, G.replay ? '記録を見ています' : G.over ? 'ゲーム終了' : ac ? `WAVE ${G.wave}/${WAVES} 進行中` : G.wave >= WAVES ? '最後のWAVE'
+      : AUTO ? `${n}・あと${Math.ceil(G.waveTimer)}秒で開始`
+      : !nextActor() ? `${n}・あと${Math.max(0, Math.ceil(G.waveTimer))}秒で開始`
+      : done ? `${n}・ほかの人の行動待ち`
       : NO_LIMIT ? `${n}・${G.actor === mine ? 'あなたの番' : 'ほかの人の番'}`
-      : `${n}・<span data-tip="あなたの持ち時間（秒）。自分の番の間だけ減ります" style="color:${G.actor === mine ? '#ffe066' : '#6f7a99'}">${Math.max(0, Math.ceil(mine.clock ?? FIRST_WAIT))}秒</span>`); }
+      : `${n}・<span data-tip="あなたの番の間だけ減ります" style="color:${G.actor === mine ? '#ffe066' : '#6f7a99'}">持ち時間${Math.max(0, Math.ceil(mine.clock ?? FIRST_WAIT))}秒</span>`); }
   setHtml(document.getElementById('life'), '♥ ' + G.lives);
   setHtml(document.getElementById('money'), AUTO ? '' : '所持金 ' + me().money + (me().bank ? `（預かり ${me().bank}）` : ''));
   { const top = document.getElementById('top'), wv = document.getElementById('wave');   // PC：1段で WAVE の表示が切れるなら2段に
@@ -3320,12 +3320,12 @@ function renderTrack() {
   const span = Math.max(8, Math.max(max, G.limit) - min), sig = JSON.stringify([el.clientWidth, G.limit, G.players.map(p => [p.t, p.order, p.name, p.color])]);
   if (el.sig === sig) return; el.sig = sig;
   el.innerHTML = '';
-  const lim = document.createElement('div'); lim.style.cssText = `position:absolute;top:0;bottom:0;width:2px;background:#ff4dff;left:${Math.min(98, (G.limit - min) / span * 85)}%`; lim.title = 'このWAVEで使える時間の終わり'; el.appendChild(lim);
+  const lim = document.createElement('div'); lim.style.cssText = `position:absolute;top:0;bottom:0;width:2px;background:#ff4dff;left:${Math.min(98, (G.limit - min) / span * 85)}%`; lim.title = 'このWAVEで使える時間はここまでです'; el.appendChild(lim);
   // 同じ所や近い所のコマは、重ならないよう前のコマの右に並べる（前は6pxずらすだけで、「あなた」の下のコマが隠れていた）
   const W = el.clientWidth, stacked = {}; let right = 0;
   [...G.players].sort((a, b) => a.t - b.t || a.order - b.order).forEach(p => {
     const d = document.createElement('div'); d.className = 'mk'; d.style.background = p.color;
-    d.textContent = p.name.replace('CPU', 'C'); d.title = `${p.name}：時間 ${p.t}`;
+    d.textContent = p.name.replace('CPU', 'C'); d.title = `${p.name}：使った時間 ${p.t}`;
     el.appendChild(d);
     if (!W) { const s = stacked[p.t] = (stacked[p.t] || 0) + 1; d.style.left = `calc(${(p.t - min) / span * 85}% + ${(s - 1) * 6}px)`; return; }   // 隠れているとき（スマホの別のタブ）は幅が測れない
     const x = Math.max((p.t - min) / span * .85 * W, right + 2); d.style.left = x + 'px'; right = x + d.offsetWidth;
@@ -3335,29 +3335,29 @@ function renderTrack() {
 function turnText() {
   const p = G.actor;
   if (G.replay) return rpTurnText();
-  if (G.over) return ['終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + `<button class="btn" data-end="title">${titleLabel()}</button> ` + '<button class="btn" data-end="export">記録を書き出す</button> <button class="btn" data-end="text">記録を文字で表示</button>' + (isClient() && !clientSaves() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
-  const left = AUTO ? '' : `使える時間：あと${Math.max(0, G.limit - me().t)}`;
+  if (G.over) return ['ゲームが終わりました', '<button class="btn" data-end="result">結果を見る</button> ' + (isClient() ? '' : '<button class="btn" data-end="again">もう一度</button> ') + `<button class="btn" data-end="title">${titleLabel()}</button> ` + '<button class="btn" data-end="export">記録を書き出す</button> <button class="btn" data-end="text">記録を文字で表示</button>' + (isClient() && !clientSaves() ? '' : ` <button class="btn" data-end="repo">${G.repo && G.repo.saving ? '保存しています…' : G.repo && G.repo.saved ? 'リポジトリに保存済み' : 'リポジトリに保存'}</button> <button class="btn" data-end="repoSet">保存先の設定</button>`)];
+  const left = AUTO ? '' : `あなたの使える時間：あと${Math.max(0, G.limit - me().t)}`;
   if (!p) return ['全員の番が終わりました', 'WAVEが終わると、また行動できます'];
-  if (p !== me()) return [`${p.name} の番`, left];
+  if (p !== me()) return [`${p.name} の番です`, left];
   if (G.discarding) return [`株券の手札は${CARD_MAX}枚までです。あと${me().cards.length - CARD_MAX}枚捨ててください`, '「手札」の枠から、捨てる株券を選んでください'];
-  if (G.swapping) return ['手札のタイルを1枚入れ替えられます', '入れ替えたいタイルを押してください。入れ替えないなら「入れ替えない」を押してください'];
+  if (G.swapping) return ['手札のタイルを1枚入れ替えられます', '入れ替えたいタイルを押してください'];
   if (G.taking) return ['株券を1枚得ます', '「場札」の枠で、場に並んだ株券から1枚選ぶか、山札を選んでください。お金はかかりません'];
-  if (G.exchanging) return ['手札の株券を、投資信託に替えられます', '手札の株券1枚と引き換えに、投資信託を1口もらえます。お金はかかりません。替えないなら「替えない」を押してください'];
-  if (G.waitPlace && G.waitPlace.p === me()) return [`ウイルスが通り過ぎたら、${label(...G.waitPlace.at)} に${TYPES[G.waitPlace.t.type].name}が建ちます`, `あと${Math.max(0, Math.ceil(G.waitPlace.until - (G.clock || 0)))}秒たっても建てられなければ、取りやめます。今すぐやめるなら、盤の「やめる」を押してください`];
+  if (G.exchanging) return ['手札の株券を、投資信託に替えられます', '手札の株券1枚と引き換えに、投資信託を1口もらえます。お金はかかりません'];
+  if (G.waitPlace && G.waitPlace.p === me()) return [`ウイルスが通り過ぎたら、${label(...G.waitPlace.at)} に${TYPES[G.waitPlace.t.type].name}が建ちます`, `あと${Math.max(0, Math.ceil(G.waitPlace.until - (G.clock || 0)))}秒たっても建てられなければ、取りやめます。今すぐやめるなら、盤面の「やめる」を押してください`];
   const sel = G.selected !== null ? me().hand[G.selected] : null, up = G.upSel ? G.tiles[G.upSel] : null;
   if (up) return [`${label(up.x, up.y)} の${TYPES[up.type].name}（${TYPE_SHORT[up.type]}）`, canUpgrade(up) ? `「強化する」を押すと、射程と威力が上がります（時間${TYPES[up.type].time}）。強化したあと、株券を1枚得ます。${left}` : 'このタワーは強化できません'];
   if (sel && AREA_MODE) { const c = canPlace(sel), tg = chosenOf(sel);
-    if (!c.ok) return [`${tileName(sel)}には置けません（${c.why}）`, '別のタイルを選んでください'];
-    if (!tg) return [`${tileName(sel)}の光っているマスに${TYPES[sel.type].name}を置けます`, `光っているマスを押してください。時間${normalTime(sel.type)}${CELL_EXTRA ? `（印のマスなら${CELL_EXTRA}少ない）` : ''}。やめるときは、札をもう一度押してください。${left}`, `${TYPES[sel.type].name}：${TYPE_DESC[sel.type]}。`];
+    if (!c.ok) return [`${tileName(sel)}には置けません（${c.why}）`, ''];
+    if (!tg) return [`${tileName(sel)}の光っているマスに${TYPES[sel.type].name}を置けます`, `光っているマスを押してください。使う時間は${normalTime(sel.type)}${CELL_EXTRA ? `（印のマスなら${CELL_EXTRA}少ない）` : ''}です。やめるときは、選んだタイルをもう一度押してください。${left}`, `${TYPES[sel.type].name}：${TYPE_DESC[sel.type]}。`];
     // メニューに並んだタイルの種類の説明も出す（札を押したときと同じように。ユーザー）
     const descs = [...new Set(buildOptions(...tg).map(([t]) => t.type))].map(ty => `${TYPES[ty].name}：${TYPE_DESC[ty]}。`).join('');
-    return [`${label(...tg)} に置くタイルを選んでください`, `盤のメニューから選ぶと、そこに置きます。置いたあと、株券を1枚得ます。${left}`, descs]; }
-  if (sel) { const c = canPlace(sel), tg = targetOf(sel); return [c.ok ? `${label(...tg)} に${TYPES[sel.type].name}を置けます` : `${tileName(sel)}${AREA_MODE ? '' : ' のまわり'}には置けません（${c.why}）`, c.ok ? `${AREA_MODE ? tileName(sel) + 'の中の' : label(sel.x, sel.y) + ' か、そのまわりの'}光っているマスに置けます。マスを選んで「置く」を押してください。置いたあと、株券を1枚得ます。${left}` : '別のタイルを選んでください'];  }
+    return [`${label(...tg)} に置くタイルを選んでください`, `盤面のメニューから選ぶと、そこに置きます。置いたあと、株券を1枚得ます。${left}`, descs]; }
+  if (sel) { const c = canPlace(sel), tg = targetOf(sel); return [c.ok ? `${label(...tg)} に${TYPES[sel.type].name}を置けます` : `${tileName(sel)}${AREA_MODE ? '' : ' のまわり'}には置けません（${c.why}）`, c.ok ? `${AREA_MODE ? tileName(sel) + 'の中の' : label(sel.x, sel.y) + ' か、そのまわりの'}光っているマスに置けます。マスを選んで「置く」を押してください。置いたあと、株券を1枚得ます。${left}` : ''];  }
   const can = [];
-  if (me().hand.some(t => canPlace(t).ok)) can.push('タイルを置く（盤の光るマスを押す）');
-  if (Object.values(G.tiles).some(t => canUpgrade(t))) can.push('タワーを強化する（盤のタワーを押す）');
+  if (me().hand.some(t => canPlace(t).ok)) can.push('タイルを置く（盤面の光るマスを押す）');
+  if (Object.values(G.tiles).some(t => canUpgrade(t))) can.push('タワーを強化する（盤面のタワーを押す）');
   if ([...new Set(me().cards)].some(id => canReveal(me(), id, 1))) can.push('手札の株券を公開する（お金を払う）');
-  if (!can.length) return ['あなたの番：できることがありません', '「タイルを捨てて引き直す」を押してください（時間1）'];
+  if (!can.length) return ['あなたの番です。できることがありません', '「タイルを1枚引き直す（時間1）」を押してください'];
   return ['あなたの番です。どれか1つ選んでください', can.join(' ／ ') + (waveActive() && me().cards.length ? '。ウイルスが来ている間は公開できません' : '') + `。${left}`];
 }
 // 日本語の文に、言葉の切れ目（読点・句点・閉じかっこ・「を」、漢字やカタカナのあとの助詞、「て」のあとの漢字）の <wbr> を入れる。タグの中には入れない（#205）
@@ -3405,7 +3405,7 @@ function renderHand() {
     const b = document.createElement('button'), c = canPlace(t);
     b.className = 'tile' + (G.selected === i ? ' sel' : '') + (c.ok ? '' : ' bad');
     b.innerHTML = `<span class="nm"><img src="${iconUrl(t.type)}" alt="">${TYPES[t.type].name}</span><span class="eff">${phr(TYPE_SHORT[t.type])}</span><span class="tm">時間${normalTime(t.type)}${printedFilled(t) ? '<span class="pf">印×</span>' : ''}<span class="ar">エリア${AREA_MODE ? AREA_NAMES[t.area] : label(t.x, t.y)}</span></span>`;
-    b.dataset.tip = `${TYPES[t.type].name}：${TYPE_DESC[t.type]}` + (TYPES[t.type].range ? `（射程${TYPES[t.type].range}マス）` : '') + `。置くのに時間${normalTime(t.type)}${CELL_EXTRA ? `（印のマスなら${CELL_EXTRA}少ない）` : ''}。` + (c.ok ? '' : `今は置けない：${c.why}`);
+    b.dataset.tip = `${TYPES[t.type].name}：${TYPE_DESC[t.type]}` + (TYPES[t.type].range ? `（射程${TYPES[t.type].range}マス）` : '') + `。置くのに使う時間は${normalTime(t.type)}${CELL_EXTRA ? `（印のマスなら${CELL_EXTRA}少ない）` : ''}です。` + (c.ok ? '' : `今は置けません（${c.why}）`);
     b.onclick = () => { if (G.swapping && G.swapping.p === me()) { act(G.viewer || 0, { t:'swap', idx:i }); return; } G.selected = G.selected === i ? null : i; G.upSel = null; G.target = null; G.menu = null; if (G.selected !== null && sideOverBoard()) tab = null; renderAll(); };   // 選んだ札をもう一度押したら、選ぶのをやめる。引き出しが盤に重なるなら閉じて、置ける所を見せる
     el.appendChild(b);
   });
@@ -3415,11 +3415,11 @@ function renderHand() {
   if (up) {
     pb.style.display = '';
     pb.disabled = !(mine && canUpgrade(up));
-    pb.textContent = canUpgrade(up) ? `${label(up.x, up.y)} の${TYPES[up.type].name}を強化（段階${up.lv}→${up.lv + 1}、時間${TYPES[up.type].time}${skipWarn(TYPES[up.type].time)}）` : (up.type === 'node' ? 'ノードは強化できない' : 'これ以上強化できない');
+    pb.textContent = canUpgrade(up) ? `${label(up.x, up.y)} の${TYPES[up.type].name}を強化（段階${up.lv}→${up.lv + 1}、時間${TYPES[up.type].time}${skipWarn(TYPES[up.type].time)}）` : (up.type === 'node' ? 'ノードは強化できません' : 'これ以上強化できません');
   } else {
     pb.style.display = sel && ok.ok && tg ? '' : 'none';
     pb.disabled = !(mine && ok && ok.ok && tg);
-    pb.textContent = sel ? (ok.ok ? (tg ? `${label(...tg)} に置く（時間${placeTime(sel, ...tg)}${skipWarn(placeTime(sel, ...tg))}）` : '盤で置くマスを選ぶ') : `置けない：${ok.why}`) : 'タイルを選ぶ（盤のタワーを押すと強化）';
+    pb.textContent = sel ? (ok.ok ? (tg ? `${label(...tg)} に置く（時間${placeTime(sel, ...tg)}${skipWarn(placeTime(sel, ...tg))}）` : '盤面で置くマスを選ぶ') : `置けません（${ok.why}）`) : 'タイルを選ぶ（盤面のタワーを押すと強化）';
     if (G.taking) { pb.disabled = true; pb.textContent = '株券を1枚選んでください'; }
     if (G.exchanging) { pb.disabled = true; pb.textContent = '投資信託に替えるか選んでください'; }
   }
@@ -3427,7 +3427,7 @@ function renderHand() {
   rb.style.display = REMOVE && G.upSel && G.tiles[G.upSel] ? '' : 'none'; rb.disabled = !(mine && G.upSel && canRemove(G.upSel));
   const sb = document.getElementById('swap');
   if (G.swapping && G.swapping.p === me()) { sb.style.display = ''; sb.disabled = false; sb.textContent = '入れ替えない'; }
-  else { sb.textContent = 'タイルを捨てて引き直す（時間1）'; sb.disabled = !(mine && !canDoSomething(me())); sb.style.display = sb.disabled ? 'none' : ''; }
+  else { sb.textContent = 'タイルを1枚引き直す（時間1）'; sb.disabled = !(mine && !canDoSomething(me())); sb.style.display = sb.disabled ? 'none' : ''; }
   const nb = document.getElementById('renewBtn'), nf = me().hand.filter(printedFilled).length;
   nb.style.display = mine && nf && !G.swapping ? '' : 'none'; nb.textContent = `印が使えないタイルを入れ替える（${nf}枚、時間${renewTime(me())}）`;
   const db = document.getElementById('redrawBtn');
@@ -3466,7 +3466,7 @@ function renderMenu() {
     const t = G.tiles[key(m.x, m.y)]; if (!t) { el.style.display = 'none'; return; }
     h += `<div class="mh"><b style="color:var(--text)">${TYPES[t.type].name}</b>（段階${t.lv}）<br>${TYPE_SHORT[t.type]}</div>`;
     if (canUpgrade(t)) h += `<button class="mi" data-up="1" ${mine ? '' : 'disabled'}><img src="${iconUrl(t.type)}" alt="">強化する<span class="t">時間${TYPES[t.type].time}${skipWarn(TYPES[t.type].time)}</span></button>`;
-    else h += `<div class="mh">${t.type === 'node' ? 'ノードは強化できない' : 'これ以上強化できない'}</div>`;
+    else h += `<div class="mh">${t.type === 'node' ? 'ノードは強化できません' : 'これ以上強化できません'}</div>`;
   } else {
     const opts = buildOptions(m.x, m.y);
     if (!opts.length) { el.style.display = 'none'; return; }
@@ -3497,7 +3497,7 @@ function renderMenu() {
 // リファレンスのタブ：会社の能力（会社の色で分ける）と、タワーの性能を並べる（ルールの情報なので、対局の情報と分ける。#199・#208）
 // プレイヤーの頭文字：名前の1文字目（CPU は「C1」の形の1文字目）。同じ対局で頭文字が同じ人だけ、2文字目まで出す（#208）
 const iniOf = p => { const ch = q => [...q.name.replace('CPU', 'C')], two = G.players.filter(q => ch(q)[0] === ch(p)[0]).length > 1; return { t:ch(p).slice(0, two ? 2 : 1).join(''), two }; };
-const aimTag = co => { const a = aimOf(co); return a ? `<span class="aim" style="color:${ENEMY[a].color}" data-tip="${co.name}のタワーは、「${ENEMY[a].name}」のウイルスを優先して撃ちます。筆頭のプレイヤーが決めました">${ENEMY[a].name}</span>` : ''; };   // ?target=1、試し中（#223）
+const aimTag = co => { const a = aimOf(co); return a ? `<span class="aim" style="color:${ENEMY[a].color}" data-tip="${co.name}のタワーは、「${ENEMY[a].name}」ウイルスを優先して撃ちます。筆頭のプレイヤーが決めました">${ENEMY[a].name}</span>` : ''; };   // ?target=1、試し中（#223）
 function renderCos() {
   const el = document.getElementById('cos'), ps = G.players;
   const th = (t, tip, at = '') => `<th ${at} data-tip="${tip}">${t}</th>`;
@@ -3505,9 +3505,9 @@ function renderCos() {
   const hold = id => { const hs = ps.map(p => p.shares[id] || 0), top = Math.max(...hs), sec = hs.filter(c => c === top).length > 1 ? -1 : Math.max(0, ...hs.filter(c => c < top));
     return ps.map((p, i) => { const c = hs[i]; return `<td style="color:${p.color}">${c ? (c === top ? '◎' : c === sec ? '○' : '') + c : ''}</td>`; }).join(''); };
   let h = '<tr>' + th('会社', '暗く表示された会社は、いま盤面にタイルがありません', 'rowspan="2"') + th('★', '★2個の会社の株価には100が、★3個の会社の株価には200が足されます', 'rowspan="2" class="st"')
-    + th('タイル', '会社ごとのタイルの数。タイルが11枚以上の会社は、合併で吸収されません', 'rowspan="2"') + th('倒した', '会社ごとの、タワーが倒したウイルスの数。強いウイルスは2体分、3体分に数えられる種類もいます。倒した数が多い会社ほど、株価が上がります。ある会社のタワーが倒したウイルスを、ほかの会社のタワーが遅くしたりハニーポットでおびき寄せたりしていたときは、倒した数が関わった会社で等分されます', 'rowspan="2"')
+    + th('タイル', '会社ごとのタイルの数です。タイルが11枚以上の会社は、合併で吸収されません', 'rowspan="2"') + th('倒した', '会社ごとの、タワーが倒したウイルスの数です。強いウイルスの中には、2体分や3体分に数えられる種類もあります。倒した数が多い会社ほど、株価が上がります。ある会社のタワーが倒したウイルスを、ほかの会社のタワーが遅くしたりハニーポットでおびき寄せたりしていたときは、倒した数が関わった会社で等分されます', 'rowspan="2"')
     + th('株価', '株価は、株券を1枚公開するときに払う額です。筆頭と次点がもらうお金も、株券を売るときの額も、株価で決まります。株価のもとになるのは、会社のタワーが倒したウイルスの数です', 'rowspan="2"')
-    + th('残り', '場札と山札に残っている、会社ごとの株券の枚数', 'rowspan="2"') + th('公開した株券', 'プレイヤーごとの、公開している株券の枚数。◎が筆頭、○が次点です', `colspan="${ps.length}" style="text-align:center"`) + '</tr><tr>'
+    + th('残り', '場札と山札に残っている、会社ごとの株券の枚数です', 'rowspan="2"') + th('公開した株券', 'プレイヤーごとの、公開している株券の枚数です。◎が筆頭、○が次点です', `colspan="${ps.length}" style="text-align:center"`) + '</tr><tr>'
     + ps.map(p => { const n = iniOf(p); return `<th class="pi" data-tip="${esc(p.name)}"><span class="ini${n.two ? ' two' : ''}" style="background:${p.color}">${esc(n.t)}</span></th>`; }).join('') + '</tr>';
   const rowOf = co => co.active || ps.some(p => p.shares[co.id]);
   G.cos.filter(rowOf).forEach(co => {
@@ -3518,7 +3518,7 @@ function renderCos() {
     + `<td class="pr" data-tip="投資信託の基準価額は、1口あたりの額で、盤面にタイルがある会社の株価の平均です。ただし、公開されている株券が多い会社の株価ほど、平均に大きく響きます">${centralPrice()}</td><td>${G.centralLeft}</td>`
     + ps.map(p => `<td style="color:${p.color}">${p.shares[CENTRAL] || ''}</td>`).join('') + '</tr>';
   const notYet = G.cos.filter(co => !rowOf(co));
-  if (notYet.length) h += `<tr class="ny"><td colspan="${6 + ps.length}">まだない会社：` + notYet.map(co => `<span data-tip="${co.name}：${'★'.repeat(co.tier + 1)}、株価${price(co)}、残り株${availOf(co.id)}"><span class="sw" style="background:${co.color}"></span>${co.name}${'★'.repeat(co.tier + 1)}</span>`).join('　') + '</td></tr>';
+  if (notYet.length) h += `<tr class="ny"><td colspan="${6 + ps.length}">まだない会社：` + notYet.map(co => `<span data-tip="${co.name}：${'★'.repeat(co.tier + 1)}、株価${price(co)}、残りの株券${availOf(co.id)}枚"><span class="sw" style="background:${co.color}"></span>${co.name}${'★'.repeat(co.tier + 1)}</span>`).join('　') + '</td></tr>';
   setHtml(el, h);
   const pw = document.getElementById('pwList'), ph = (POWERS ? '<div class="rsec">会社の能力</div><div class="note">会社の能力は、同じ会社のタワーすべてに効きます。</div>'
     + G.cos.map(co => `<div class="pwi" style="border-left-color:${co.color}"><b style="color:${co.color}">${co.name}</b> ${'★'.repeat(co.tier + 1)}　<span class="pw">${POWER[co.id].name}</span><div>${phr(POWER[co.id].desc)}</div></div>`).join('') : '')
@@ -3563,7 +3563,7 @@ function buildMarket(el, el2) {
       // 手札の枚数と、公開した枚数（自分・ほかでいちばん多い人）も出す（替えるか決めるのに要る。ユーザー）
       ...[...new Set(me().cards.filter(x => x !== CENTRAL))].map(id => { const co = G.cos[id], n = me().cards.filter(c => c === id).length;
         const top = G.players.filter(q => q !== me()).sort((a, b) => b.shares[id] - a.shares[id])[0];
-        const pub = co.active ? `<br><span class="note">公開 あなた${me().shares[id]}、最多${top.shares[id]}</span>` : '';
+        const pub = co.active ? `<br><span class="note">公開 あなた${me().shares[id]}、ほか最多${top.shares[id]}</span>` : '';
         return [`${co.name} ×${n}<br><span class="note">${co.active ? '株価' + price(co) : 'まだない'}</span>${pub}${powerLine(id)}`, co.color, () => act(G.viewer || 0, { t:'exchange', id }), true]; }),
       ['替えない', null, () => act(G.viewer || 0, { t:'exchange', id:null }), true]], el2)
       .insertAdjacentHTML('beforebegin', `<div class="exTo" style="border-color:${CENTRAL_CO.color}"><span class="sw" style="background:${CENTRAL_CO.color}"></span>投資信託<span class="lb">基準価額（1口あたり）</span><b>${centralPrice()}</b></div>`);   // 基準価額は、案内文の注釈ではなく枠で出す（#208）
@@ -3575,11 +3575,11 @@ function buildMarket(el, el2) {
     // 場札（5枚）・山札・投資信託。いつも並べる（場札のタブ）
     grid(tk ? '株券を1枚得る（お金はかからない）' : '', [
       ...G.market.map((id, mi) => { const co = G.cos[id]; return [`${co.name}<br><span class="note">${co.active ? price(co) : 'まだない'}</span>${powerLine(id)}`, co.color, () => act(G.viewer || 0, { t:'take', mi }), tk,
-        (co.active ? `${co.name}の株券。いまの株価は${price(co)}です` : `${co.name}の株券。${co.name}はまだ盤にないので、設立されるまで公開できません`) + powerTip(id)]; }),
-      ['山札<br><span class="note">中身は見えない</span>', null, () => act(G.viewer || 0, { t:'take', mi:-1 }), tk && G.deck.length, '山札の一番上の株券を得ます。どの会社の株券かは、得るまで分かりません'],
-      ...(TRUST_PILE === '0' ? [] : [[`投資信託<br><span class="note">${G.centralLeft > 0 ? '残り' + G.centralLeft : '売り切れ'}</span>`, CENTRAL_CO.color, () => act(G.viewer || 0, { t:'take', mi:-2 }), tk && canTakeTrust(), `投資信託。基準価額は、1口あたりの額で、いま${centralPrice()}です。基準価額は、盤面にタイルがある会社の株価の平均です。ただし、公開されている株券が多い会社の株価ほど、平均に大きく響きます。投資信託には、筆頭も次点もいません。投資信託を持っているプレイヤーは、ゲームが終わったときに、1口につき基準価額と同じ額をもらえます`]])]);
+        (co.active ? `${co.name}の株券です。いまの株価は${price(co)}です` : `${co.name}の株券です。${co.name}はまだ盤面にないので、設立されるまで公開できません`) + powerTip(id)]; }),
+      ['山札<br><span class="note">中身は見えない</span>', null, () => act(G.viewer || 0, { t:'take', mi:-1 }), tk && G.deck.length, ''],
+      ...(TRUST_PILE === '0' ? [] : [[`投資信託<br><span class="note">${G.centralLeft > 0 ? '残り' + G.centralLeft : '残り0'}</span>`, CENTRAL_CO.color, () => act(G.viewer || 0, { t:'take', mi:-2 }), tk && canTakeTrust(), `いまの基準価額は${centralPrice()}です。基準価額は、1口あたりの額で、盤面にタイルがある会社の株価の平均です。ただし、公開されている株券が多い会社の株価ほど、平均に大きく響きます。投資信託には、筆頭も次点もいません。ゲームが終わったときに、1口につき基準価額と同じ額をもらえます`]])]);
     if (tk && canReset(me())) {
-      const r = document.createElement('button'); r.className = 'btn'; r.textContent = RESET_FREE ? '場を入れ替える（どれも公開できないときの1回だけ）' : `場の株券を並べ直す（時間${resetTime(me())}）`; r.style.marginTop = '4px';
+      const r = document.createElement('button'); r.className = 'btn'; r.textContent = RESET_FREE ? '場の株券を並べ直す（どれも公開できないときの1回だけ）' : `場の株券を並べ直す（時間${resetTime(me())}）`; r.style.marginTop = '4px';
       r.onclick = () => act(G.viewer || 0, { t:'reset' }); el.appendChild(r);
     }
   }
@@ -3623,13 +3623,13 @@ function buildMarket(el, el2) {
   el2.appendChild(box);
   if (TARGET && mine) {
     const my = G.cos.filter(co => canAim(me(), co.id));
-    if (my.length) grid('タワーが優先して撃つウイルスを、会社ごとに決める', my.map(co => [`${co.name}<br><span class="note">${aimOf(co) ? ENEMY[aimOf(co)].name : '優先なし'}</span>`, co.color, () => chooseAim(co.id), true]), el2);
+    if (my.length) grid('タワーが優先して撃つウイルスを、会社ごとに決める', my.map(co => [`${co.name}<br><span class="note">${aimOf(co) ? ENEMY[aimOf(co)].name : '指定なし'}</span>`, co.color, () => chooseAim(co.id), true]), el2);
   }
 }
 // 優先して撃つウイルスの種類を選ぶ窓（?target=1、試し中。#223）
 function chooseAim(id) {
   const co = G.cos[id], cnt = {}; ((G.nextWave || {}).list || []).forEach(t => cnt[t] = (cnt[t] || 0) + 1);
-  modal(`<h3>${co.name}のタワーが優先して撃つウイルス</h3><div class="note">どの種類のウイルスを優先しますか。出口まで${AIM_EXIT}マス以内に近づいたウイルスは、種類に関係なく先に撃ちます。あなたが単独の筆頭でなくなると、決めた種類は取り消されます。</div>`,
+  modal(`<h3>${co.name}のタワーが優先して撃つウイルス</h3><div class="note">出口まで${AIM_EXIT}マス以内に近づいたウイルスは、種類に関係なく先に撃ちます。あなたが単独の筆頭でなくなると、決めた種類は取り消されます。</div>`,
     [...AIM_TYPES.map(t => [`${ENEMY[t].name}　次のWAVEに${cnt[t] || 0}体来る`, () => act(G.viewer || 0, { t:'aim', id, type:t }), ENEMY[t].color]), ['どの種類も優先しない', () => act(G.viewer || 0, { t:'aim', id, type:null })], ['閉じる', () => {}]]);
   choiceRows();
 }
@@ -3792,7 +3792,7 @@ function requestChoice(p, kind, data, cb) { G.choosing = { p, kind, data, cb, se
 let shownChoice = 0;
 // 選ぶ画面の途中で、いったん閉じて盤・会社の表・自分の株を見られるようにする
 let peeking = false;
-const CHOICE_NAME = { found:'会社の設立', survivor:'残す会社', dispose:'株券の扱い' };
+const CHOICE_NAME = { found:'会社の設立を選ぶ画面', survivor:'残す会社を選ぶ画面', dispose:'株券の扱いを選ぶ画面' };
 function peekChoice() { peeking = true; const b = document.getElementById('backChoice'); b.textContent = `${CHOICE_NAME[G.choosing.kind] || '選ぶ画面'}に戻る`; b.style.display = 'block'; renderLayout(); }
 document.getElementById('backChoice').onclick = () => { peeking = false; shownChoice = 0; document.getElementById('backChoice').style.display = 'none'; renderChoice(); };
 // 自分の株：手札の枚数と公開した枚数
@@ -3811,16 +3811,16 @@ function renderChoice() {
 function hideModal() { document.getElementById('modal').style.display = 'none'; document.body.classList.remove('ttl'); }
 // 選ぶボタン：名前の行と「あなたの株券」の行に分け、高さをそろえる（#205）
 function choiceRows() { document.querySelectorAll('#mbox .row .btn').forEach(b => { const [x, y] = b.textContent.split('　'); b.style.width = '100%'; b.style.minHeight = '48px'; if (!y) return; b.textContent = x; const n = document.createElement('span'); n.className = 'note'; n.textContent = y; b.append(document.createElement('br'), n); }); }
-function chooseCompany(free, cb) { modal('<h3>会社を設立する</h3><div class="note">どの会社にしますか。★が多いほど株価が高くなります。</div>', [...free.map(c => [`${c.name} ${'★'.repeat(c.tier + 1)}${POWERS ? '（' + POWER[c.id].name + '）' : ''}　${myShares(c.id)}`, () => cb(c.id), c.color]), ['盤と会社を見る', peekChoice]]); choiceRows(); }
-function chooseSurvivor(ids, cb) { modal('<h3>合併</h3><div class="note">2つの会社のタイルの枚数が同じです。どちらの会社を残しますか。</div>', [...ids.map(id => [`${G.cos[id].name}　${myShares(id)}`, () => cb(id), G.cos[id].color]), ['盤と会社を見る', peekChoice]]); choiceRows(); }
+function chooseCompany(free, cb) { modal('<h3>会社を設立する</h3><div class="note">★が多いほど株価が高くなります。</div>', [...free.map(c => [`${c.name} ${'★'.repeat(c.tier + 1)}${POWERS ? '（' + POWER[c.id].name + '）' : ''}　${myShares(c.id)}`, () => cb(c.id), c.color]), ['盤面と会社を見る', peekChoice]]); choiceRows(); }
+function chooseSurvivor(ids, cb) { modal('<h3>合併</h3><div class="note">2つの会社のタイルの枚数が同じです。どちらの会社を残しますか。</div>', [...ids.map(id => [`${G.cos[id].name}　${myShares(id)}`, () => cb(id), G.cos[id].color]), ['盤面と会社を見る', peekChoice]]); choiceRows(); }
 function chooseDisposal(p, co, sv, pr, n, maxPairs, cb) {
   // 吸収された会社の株：売る・交換する（2枚→残る会社の株1枚）・持ち続ける。
   // 1枚だけで交換できないときは2択。何枚かあるときは、売る・交換を「− 数 ＋」で選び、よく使う選び方はボタン1つで
-  const head = `<h3>${co.name}が${sv.name}に吸収された</h3><div class="note">あなたが公開している${co.name}の株券：<b style="color:var(--text)">${n}枚</b>（株価 ${pr}）</div>`
+  const head = `<h3>${co.name}が${sv.name}に吸収されました</h3><div class="note">あなたが公開している${co.name}の株券：<b style="color:var(--text)">${n}枚</b>（株価 ${pr}）</div>`
     + `<div class="note">${sv.name}：株価 <b style="color:var(--text)">${price(sv)}</b>　公開している株券 ${G.players.map(q => `${q === me() ? 'あなた' : q.name} ${q.shares[sv.id]}`).join('・')}</div>`;
-  const keepNote = `${co.name}がまた立ったら使える`;
+  const keepNote = `${co.name}がまた設立されたら使える`;
   if (n === 1 && maxPairs === 0) {
-    modal(head, [[`売る（+${pr}）`, () => cb({ sell:1, pairs:0 })], ...(KEEP_OK ? [[`持ち続ける（${keepNote}）`, () => cb({ sell:0, pairs:0 })]] : []), ['盤と会社を見る', peekChoice]]);
+    modal(head, [[`売る（+${pr}）`, () => cb({ sell:1, pairs:0 })], ...(KEEP_OK ? [[`持ち続ける（${keepNote}）`, () => cb({ sell:0, pairs:0 })]] : []), ['盤面と会社を見る', peekChoice]]);
     return;
   }
   let sell = 0, pairs = 0;
@@ -3841,7 +3841,7 @@ function chooseDisposal(p, co, sv, pr, n, maxPairs, cb) {
   };
   const presets = [['全部売る', () => cb({ sell:n, pairs:0 })], ...(KEEP_OK ? [['全部持ち続ける', () => cb({ sell:0, pairs:0 })]] : [])];
   if (maxPairs) presets.push(['できるだけ交換', () => { const pp = Math.min(maxPairs, Math.floor(n / 2)); cb({ sell:KEEP_OK ? 0 : n - pp * 2, pairs:pp }); }]);
-  modal(head + '<div id="dispBody" style="margin-top:6px"></div>', [['この内容で決める', () => cb({ sell, pairs })], ...presets, ['盤と会社を見る', peekChoice]]);
+  modal(head + '<div id="dispBody" style="margin-top:6px"></div>', [['この内容で決める', () => cb({ sell, pairs })], ...presets, ['盤面と会社を見る', peekChoice]]);
   draw();
 }
 // ルールのまとめ
@@ -3890,28 +3890,28 @@ const htBtn = (id, html) => { let h = html; if (h == null) { const b = document.
 // 遊び方の文は、Antigravity（agy）が書いた（#169）。組み込むときに、図・数字・ルールの設定で変わる所は、前のコードのまま残した
 // 会社の能力の、遊び方の表に出す文（ゲームの画面の能力の説明 POWER とは別に持つ。#169）
 const POWER_HELP = [
-  '弾を速く撃ちます。この会社のタワーは、次の弾を撃つまでの間隔が25%短くなります。',
-  '弾がまわりにも当たります。この会社のタワーの弾は、当たったウイルスのすぐ近くにいるウイルスにも、半分のダメージを与えます。',
-  '隣接する仲間が多いほど強くなります。隣接するシナプスのタワー1つにつき、威力が10%上がります。3つまで効き、最大30%上がります。',
-  '射程が長くなります。この会社のタワーは、射程が0.4マス伸びます。',
-  '当てたウイルスを遅くします。この会社のタワーの弾が当たったウイルスは、少しの間、動きが20%遅くなります。遅くなっているウイルスをほかの会社のタワーが倒したときは、倒した数をその会社と半分ずつ分けます。',
-  '硬いウイルスと大きいウイルスに強くなります。この会社のタワーは、「硬い」ウイルスと「大きい」ウイルスに、1.4倍のダメージを与えます。',
+  'この会社のタワーは、次の弾を撃つまでの間隔が25%短くなります。',
+  'この会社のタワーの弾は、当たったウイルスのすぐ近くにいるウイルスにも、半分のダメージを与えます。',
+  'この会社のタワーは、隣接する同じ会社のタワー1つにつき、威力が10%上がります。3つまで効き、最大30%上がります。',
+  'この会社のタワーは、射程が0.4マス伸びます。',
+  'この会社のタワーの弾が当たったウイルスは、少しの間、動きが20%遅くなります。遅くなっているウイルスをほかの会社のタワーが倒したときは、倒した数を関わった会社で等分します。',
+  'この会社のタワーは、「硬い」ウイルスと「大きい」ウイルスに、1.4倍のダメージを与えます。',
   '株価が上がりやすくなります。この会社は、倒したウイルスの数を1.1倍に数えます。',
 ];
 const HOWTO = [
   () => ['このゲームの目的', `<p>あなたは、ほかのプレイヤーと協力して、ウイルスから街を守ります。同時に、株でお金を稼ぎます。ゲームの最初の所持金は、全員${START_MONEY}です。</p>`
     + `<p>全員で共有しているライフが0になると、<b>プレイヤー全員の負け</b>です。</p><p>街を最後まで守りきったときは、<b>所持金がいちばん多いプレイヤー</b>が勝ちます。</p>`
-    + `<p>ほかのプレイヤーは、人のこともあれば、コンピューターのこともあります。1人で遊ぶときは、ほかのプレイヤーは全員コンピューターです。コンピューターのプレイヤーは、画面では「CPU1」や「C1」のように出ます。</p>`],
+    + `<p>コンピューターのプレイヤーは、画面では「CPU1」や「C1」のように出ます。</p>`],
   () => ['ウイルスとWAVE', htBoard1() + htCap(`<span style="white-space:nowrap">${htFoeImg('normal')}${htFoeImg('fast')}がウイルスです。</span><br><span style="white-space:nowrap">${htTowerImg('av')}${htTowerImg('scan')}${htTowerImg('fw')}がタワーです。</span>`)
     + `<p>ウイルスは、${WAVES}回に分かれて街に攻めてきます。この1回分の攻撃を<b>WAVE</b>と呼びます。</p>`
     + `<p>WAVEが来ると、ウイルスは入口（入）から出口（出）へ向かって進みます。タワーは、射程に入ったウイルスを自動で撃ちます。</p>`
-    + `<p>ウイルスが1体、出口に着くたびに、全員で共有しているライフが減ります。ライフは最初に${LIVES}あります。ライフが0になると、その時点で全員の負けです。</p>`],
+    + `<p>ウイルスが1体、出口に着くたびに、全員で共有しているライフが減ります。ライフは最初に${LIVES}あります。</p>`],
   () => ['ゲームの流れ', `<div style="display:flex;gap:4px;align-items:center;margin:8px 0">${htBox('全員が行動する', '1人ずつ順番に')}<b>→</b>${htBox('WAVEが来る', 'タワーが自動で撃つ', '#ff4dff')}</div>${htCap(`この2つを${WAVES}回くり返します。`)}`
-    + `<p>WAVEが来る前に、全員が順番に行動します。タワーを建てたり、株券を公開したりできるのは、この行動のときです。</p>`
+    + `<p>WAVEが来る前に、全員が順番に行動します。</p>`
     + `<p>全員の行動が終わると、WAVEが来ます。WAVEが来ている間、プレイヤーは何もしません。タワーが自動でウイルスを撃ちます。</p>`
-    + `<p>WAVEが終わると、次のWAVEが来る前に、また全員が行動します。</p>`],
+    + ``],
   () => { const cols = ['#ffffff', '#7cf9ff', '#ff9a3c', '#b07cff'], xs = [40, 95, 120, 215];
-    return ['プレイヤーの順番と時間', `<p>行動ごとに、使う<b>時間</b>が決まっています。</p><p class="note">例：時間3の行動のあとに時間2の行動をすると、合わせて5の時間を使います。</p><p>行動の種類と、それぞれに使う時間は、このあとのページで説明します。</p>`
+    return ['プレイヤーの順番と時間', `<p>行動ごとに、使う<b>時間</b>が決まっています。</p><p class="note">例：時間3の行動のあとに時間2の行動をすると、合わせて時間を5使います。</p>`
       + htSvg(260, 74, `<line x1="15" y1="30" x2="245" y2="30" stroke="#2b3a66" stroke-width="6" stroke-linecap="round"/><line x1="180" y1="10" x2="180" y2="50" stroke="#ff4dff" stroke-width="2"/>`
       + xs.map((x, i) => `<circle cx="${x}" cy="30" r="8" fill="${cols[i]}"/>`).join('') + htText(40, 52, '↑', '#ffe066', 12) + htText(44, 66, '次に行動する人', '#ffe066', 11) + htText(180, 66, '使える時間はここまで', '#ff4dff', 10))
       + htCap('画面にある「時間トラック」です。')
@@ -3945,30 +3945,30 @@ const HOWTO = [
     const four = rr(x0, 280, x1 - x0, 18, '#0f1730', '#22305a', 4) + chips + `<line x1="214" y1="278" x2="214" y2="300" stroke="#ff4dff" stroke-width="2"/>`;
     const five = htCos(310);
     return ['画面の見かた', htSvg(260, 382, top + board + drawer + guide + four + five + num(31, '①') + num(196, '②') + num(250, '③') + num(293, '④') + num(340, '⑤') + htText(156, 44, '⑥', '#ffe066', 14) + num(104, '⑦'))
-    + htTable(['', '場所', '説明'], [['①', '<span style="white-space:nowrap">画面の上部</span>', '次に来るWAVEが何回目かと、ライフと、あなたの所持金が出ます。持ち時間があるときは、あなたの残りの秒数も出ます。右上のボタンは、あとのページで説明します。'],
-      ['②', '盤面', 'タイルを置いて、タワーを建てる場所です。盤面は、A〜Fのエリアに分かれています。'], ['③', '案内', '今だれの番かが出ます。あなたの番のときは、今できることと、あなたが次のWAVEまでに使える残りの時間も出ます。いちばん下の行は、次のWAVEで来るウイルスの、種類ごとの数です。'], ['④', '時間トラック', 'プレイヤーのコマが並びます。'],
-      ['⑤', '会社の表', '会社ごとの、タイルの枚数や株価などが出ます。くわしくは、次のページで説明します。'],
-      ['⑥', 'タブ', '画面上部の2段目で、所持金の右にあります。タブを押すと、⑦が出ます。同じタブをもう一度押すと、⑦が消えます。自分の手番がきた時など、場面に応じて自動的に展開されることがあります。'], ['⑦', 'タブの中身', '狭い画面では、盤面の上に重なって出ます。']])
-    + htTable(['<span style="white-space:nowrap">⑥のタブ</span>', '⑦に出る中身'], [['<b>［手札］</b>', '上の「手札」の枠に、あなたのタイルと株券が出ます。下の「場札」の枠に、手に入れられる株券が出ます。タイルと株券は、あとのページで説明します。'], ['<b>［リファレンス］</b>', `${POWERS ? '会社ごとの能力と、' : ''}タワーの種類ごとの射程・はたらき・タイルを置くのに使う時間が出ます。`]])]; },
+    + htTable(['', '場所', '説明'], [['①', '<span style="white-space:nowrap">画面の上部</span>', '次に来るWAVEが何回目かと、ライフと、あなたの所持金が出ます。持ち時間があるときは、あなたの残りの秒数も出ます。'],
+      ['②', '盤面', 'タイルを置いて、タワーを建てる場所です。盤面は、A〜Fのエリアに分かれています。'], ['③', '案内', '今だれの番かと、あなたが次のWAVEまでに使える残りの時間が出ます。あなたの番のときは、今できることも出ます。下の行には、次のWAVEで来るウイルスの、種類ごとの数が出ます。'], ['④', '時間トラック', 'プレイヤーのコマが並びます。'],
+      ['⑤', '会社の表', '会社ごとの、タイルの枚数や株価などが出ます。'],
+      ['⑥', 'タブ', '画面の上部の2段目で、所持金の右にあります。タブを押すと、⑦が出ます。同じタブをもう一度押すと、⑦が消えます。自分の手番がきた時など、場面に応じて自動的に展開されることがあります。'], ['⑦', 'タブの中身', '狭い画面では、盤面の上に重なって出ます。']])
+    + htTable(['<span style="white-space:nowrap">⑥のタブ</span>', '⑦に出る中身'], [['<b>［手札］</b>', '上の「手札」の枠に、あなたのタイルと株券が出ます。下の「場札」の枠に、手に入れられる株券が出ます。'], ['<b>［リファレンス］</b>', `${POWERS ? '会社ごとの能力と、' : ''}タワーの種類ごとの射程・はたらき・タイルを置くのに使う時間が出ます。`]])]; },
   () => ['会社の表の見かた', htSvg(232, 74, `<g transform="translate(-24,-8)">${htCos(18)}</g>`) + htCap('会社の表の例です。')
-    + `<p>会社と株価、株券、筆頭と次点、投資信託は、あとのページで説明します。</p>`
-    + htTable(['列', '出るもの'], [['会社', '会社の名前です。'], ['★', '会社の★の数です。'], ['タイル', '盤面にある、会社のタイルの枚数です。'], ['倒した', '会社のタワーが倒したウイルスの数です。'], ['株価', '会社のいまの株価です。'], ['残り', '場札と山札に残っている、会社の株券の枚数です。'], ['公開した株券', '会社の株券を、それぞれのプレイヤーが何枚公開しているかです。']])
+    + ``
+    + htTable(['列', '出るもの'], [['会社', '会社の名前です。'], ['★', '会社の★の数です。'], ['タイル', '盤面にある、会社のタイルの枚数です。'], ['倒した', '会社のタワーが倒したウイルスの数です。'], ['株価', '会社のいまの株価です。'], ['残り', '場札と山札に残っている、会社の株券の枚数です。'], ['公開した株券', 'それぞれのプレイヤーが公開している、会社の株券の枚数です。']])
     + htTable(['印と行', '意味'], [['色の付いた丸', 'プレイヤーを表します。丸の中の文字は、プレイヤーの名前を短くしたものです。'], ['◎', '会社の筆頭のプレイヤーです。'], ['○', '会社の次点のプレイヤーです。'], ['投資信託の行', '［株価］の列には、投資信託の基準価額が出ます。［残り］の列には、投資信託の残りの口数が出ます。［公開した株券］の列には、プレイヤーがそれぞれ持っている口数が出ます。'], ['まだない会社の行', 'いま盤面にタイルがない会社の、名前と★が並びます。']])],
   () => ['あなたの番にやること', `<p>あなたの番が来たら、行動を1つ選びます。行動は、次の3つと、手札を入れ替える行動です。</p>`
-    + htTable(['行動', '使うもの', '行動で起きること'], [['<b>タイルを置く</b>', '時間', '置いたマスにタワーが建ちます。あなたは株券を1枚得ます。'], ['<b>タワーを強化する</b>', '時間', '強化したタワーの射程と威力が上がります。あなたは株券を1枚得ます。'], ['<b>株券を公開する</b>', 'お金と時間', '公開した株券が、あなたの持ち株になります。']])
-    + `<p>公開は、お金を払って、手札の株券を全員に見えるようにすることです。公開すると、あなたはその会社の株主になります。</p>`
-    + `<p>株券は、会社ごとにあります。それぞれの行動や、会社と株価、手札を入れ替える行動については、このあとのページで説明します。</p>`],
+    + htTable(['行動', '使うもの', '行動で起きること'], [['<b>タイルを置く</b>', '時間', '置いたマスにタワーが建ちます。あなたは株券を1枚得ます。'], ['<b>タワーを強化する</b>', '時間', '強化したタワーの射程と威力が上がります。あなたは株券を1枚得ます。'], ['<b>株券を公開する</b>', 'お金と時間', '手札の株券が、あなたの公開した株券になります。']])
+    + `<p>公開は、お金を払って、手札の株券を全員に見えるようにすることです。</p>`
+    + ``],
   () => { const paint = {}; for (const c of [3, 4, 5]) for (const r of [0, 1, 2]) paint[c + ',' + r] = ['#16284a', '#7cf9ff']; paint['4,1'] = ['#3a3413', '#ffe14d', 'stroke-dasharray="4 3"']; paint['3,2'] = HT_LONE;
     return ['タイルを置く', `<div style="display:flex;justify-content:center"><div style="border:1.5px solid #7cf9ff;border-radius:8px;padding:6px 12px;font-size:13px"><img src="${iconUrl('scan')}" alt="" style="width:18px;height:18px;vertical-align:-4px"> <b>${TYPES.scan.name}</b>　エリアB　時間${normalTime('scan')}</div></div>${htCap('手札のタイルの例です。')}`
       + htSvg(260, 88, htGrid(9, 3, paint) + htIcon(3, 2, 'av') + htText(htXY(4, 1)[0], htXY(4, 1)[1] + 4, '印', '#ffe9a8', 12) + htText(htXY(4, 0)[0], htXY(4, 0)[1] + 4, 'B', '#7cf9ff88', 12))
-      + htCap('水色のわくが、このタイルを置けるマスです。')
+      + htCap('水色の枠が、このタイルを置けるマスです。')
       + `<p>あなたは、タイルを${HAND}枚、手札に持っています。タイルには、タワーの種類と、置けるエリア（A〜F）と、置くときに使う時間が書いてあります。</p>`
-      + `<p>タイルは、書いてあるエリアの中の空いたマスなら、どこにでも置くことができます。タイルを置くと、そのマスにタワーが建ちます。置いたあと、山から新しいタイルを1枚引きます。</p>`
+      + `<p>タイルは、書いてあるエリアの中の空いたマスなら、どこにでも置くことができます。置いたあと、山から新しいタイルを1枚引きます。</p>`
       + `<p>建ったタワーは、どれかの会社に入るか、単独で立ちます。どのプレイヤーの持ち物でもありません。</p>`
       + (CELL_EXTRA ? `<p>タイルごとに、黄色い点線で示される<b>印のマス</b>が1つ決まっています。タイルを印のマスに置くと、使う時間が${CELL_EXTRA}少なくなります。</p>` : '')]; },
   () => ['ウイルスを遠回りさせる', htSvg(260, 88, htGrid(9, 3, { '4,0':htTile(COMPANIES[0].color), '4,1':htTile(COMPANIES[0].color) }) + htIcon(4, 0, 'av') + htIcon(4, 1, 'av')
       + `<polyline points="${[[0, 1], [1, 1], [2, 1], [3, 1], [4, 2], [5, 2], [5, 1], [6, 1], [7, 1], [8, 1]].map(([c, r]) => htXY(c, r).map(v => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#7cf9ff" stroke-width="2" stroke-dasharray="4 3"/>`
-      + htText(htXY(0, 1)[0], htXY(0, 1)[1] - 8, '入', '#ff4dff', 11) + htText(htXY(8, 1)[0], htXY(8, 1)[1] - 8, '出', '#fff', 11)) + htCap('点線が、ウイルスの通る道です。')
+      + htText(htXY(0, 1)[0], htXY(0, 1)[1] - 8, '入', '#ff4dff', 11) + htText(htXY(8, 1)[0], htXY(8, 1)[1] - 8, '出', '#fff', 11)) + htCap('水色の点線が、ウイルスの通る道です。')
     + `<p>ウイルスは、タワーが建っているマスを通ることができません。上の図では、ウイルスが点線のルートを通ります。</p>`
     + `<p>ウイルスを遠回りさせると、ウイルスがタワーの射程の中にいる時間が長くなります。そのぶん、タワーがウイルスを撃つ回数が増えます。</p>`
     + `<p>入口から出口までの道が1本もなくなるような置き方は、できません。</p>`],
@@ -3977,25 +3977,25 @@ const HOWTO = [
       + htHex(5, 1, ...htTile(g)) + htHex(6, 1, ...htTile(g)) + htIcon(5, 1, 'av') + htIcon(6, 1, 'node') + htText((htXY(5, 1)[0] + htXY(6, 1)[0]) / 2, 66, `2枚つながって会社になった`, g, 10))
       + `<p>会社に入っていないタイルが2枚以上つながると、そのタイルのかたまりが1つの<b>会社</b>になります。タイルをつなげたプレイヤーが、${COMPANIES.length}つの会社のうち、まだ盤面にない会社の中から、どの会社にするかを選びます。</p>`
       + `<p>会社のタイルにつなげてタイルを置くと、そのタイルも同じ会社に入ります。</p>`
-      + `<p>会社には<b>株価</b>があります。その会社のタワーがウイルスを多く倒すほど、株価が上がります。強いウイルスは2体分、3体分に数えられる種類もいます。</p>`
+      + `<p>会社の<b>株価</b>は、その会社のタワーがウイルスを多く倒すほど上がります。強いウイルスの中には、2体分や3体分に数えられる種類もあります。</p>`
       + `<p>会社には、★が1個から3個付いています。★2個の会社の株価には100が、★3個の会社の株価には200が足されます。</p>`]; },
   () => ['株券を得る', `<p>タワーを建てるか強化したあとは、株券を1枚得ることができます。場に並んだ5枚の中から1枚を選ぶか、山札からランダムに1枚引きます。株券を得るのに、お金はかかりません。</p>`
     + `<div style="display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:8px 0">${[0, 2, 2, 4, 6].map(i => `<span style="border:1.5px solid ${COMPANIES[i].color};border-radius:6px;padding:6px 5px;font-size:11px;font-weight:bold">${COMPANIES[i].name}</span>`).join('')}<span style="border:1.5px dashed #8a94b4;border-radius:6px;padding:6px 8px;font-size:11px;font-weight:bold;color:#8a94b4">山札</span></div>${htCap('場に並んだ5枚の株券と、山札の例です。')}`
     + `<p>得た株券は、あなたの手札に入ります。手札の株券は、ほかのプレイヤーには見えません。</p>`
-    + `<p>手札の株券は、持っているだけでは何の効果もありません。公開しないままゲームが終わると、お金になりません。効果を持たせるには、次のページの「公開」をします。</p>`
+    + `<p>手札の株券は、持っているだけでは何の効果もありません。公開しないままゲームが終わると、お金になりません。</p>`
     + `<p>手札に持てる株券は${CARD_MAX}枚までです。${CARD_MAX}枚を超えたときは、超えた枚数だけ、手札から株券を選んで捨てます。</p>`],
   () => ['株券を公開する', `<p>あなたの番に、お金と時間を使って、手札の株券を<b>公開</b>できます。</p>`
-    + `<div style="display:flex;gap:4px;align-items:center;margin:8px 0">${htBox('手札の株券', 'あなただけに見える')}<b>＋</b>${htBox('お金', '株価と同じ額')}<b>→</b>${htBox('持ち株', '全員に見える', '#7cf9ff')}</div>`
+    + `<div style="display:flex;gap:4px;align-items:center;margin:8px 0">${htBox('手札の株券', 'あなただけに見える')}<b>＋</b>${htBox('お金', '株価と同じ額')}<b>→</b>${htBox('公開した株券', '全員に見える', '#7cf9ff')}</div>`
     + htTable(['', '株券を公開するときの決まり'], [['公開できる株券', '盤面にタイルがある会社の株券だけ公開できます。'], ['かかるお金', '株券1枚につき、会社のいまの株価と同じ額を、所持金から払います。'], ['かかる時間', '株券1枚につき、時間を1使います。'], ['1回の行動で<br>公開できる株券', '1つの会社の株券を、好きな枚数公開できます。または、2つの会社の株券を、1枚ずつ公開できます。']])
     + `<p class="note">例：株価300の${COMPANIES[0].name}の株券を2枚公開すると、お金を600、時間を2使います。</p>`
-    + (REVX === '0' || REV_TIME ? '' : REVX === 'tri' || REVX === 'same' ? `<p>次のWAVEが来るまでに${REVX === 'same' ? '同じ会社の株券の公開' : '公開'}を2回以上するときは、余分に時間がかかります。2回目は${REVX === 'tri' ? 2 : 1}、3回目は${REVX === 'tri' ? 5 : 2}かかります。</p>`
+    + (REVX === '0' || REV_TIME ? '' : REVX === 'tri' || REVX === 'same' ? `<p>次のWAVEが来るまでに${REVX === 'same' ? '同じ会社の株券の公開' : '公開'}を2回以上するときは、余分な時間がかかります。余分な時間は、2回目が${REVX === 'tri' ? 2 : 1}、3回目が${REVX === 'tri' ? 5 : 2}です。</p>`
       : `<p>次のWAVEが来るまでに2回以上公開するときは、余分な時間がかかります。余分な時間は、2回目の公開では1で、3回目からは、公開するたびに1ずつ増えます。</p>`)],
   () => ['筆頭と次点', `<p>会社ごとに、株券をいちばん多く公開しているプレイヤーを<b>筆頭</b>、2番目に多く公開しているプレイヤーを<b>次点</b>と呼びます。</p>`
     + `<p class="note">例：${COMPANIES[0].name}の株券を、あなたが3枚、CPU1が2枚、CPU2が1枚公開しています。このとき、あなたが筆頭で、CPU1が次点です。</p>`],
   () => { const bank = !!(DIVIDEND_WAVES.length && DIV_BANK);
     return ['筆頭と次点がお金をもらえるとき', htTable(['いつ', '筆頭がもらう額', '次点がもらう額'], [['会社が、ほかの会社に吸収されたとき', '株価の10倍', '株価の5倍'], ...(DIVIDEND_WAVES.length ? [[DIVIDEND_WAVES.join('回目と') + '回目のWAVEが終わったとき', '株価の4倍', '株価の2倍']] : []), [`${WAVES}回目のWAVEが終わったとき`, '株価の10倍', '株価の5倍']])
     + `<p>筆頭と次点は、お金を会社ごとにもらいます。</p>`
-    + `<p class="note">例：株価500の会社がほかの会社に吸収されたときは、筆頭が5000を、次点が2500をもらいます。</p>`
+    + ``
     + htTable(['筆頭と次点', 'もらう額の分け方'], [['株券を公開して<br>いるのが1人だけ', '筆頭の額と次点の額を、1人でもらいます。'], ['筆頭が2人以上', '筆頭の額と次点の額を足して、筆頭の人数で等分します。次点はいません。'], ['筆頭が1人で、<br>次点が2人以上', '次点の額を、次点の人数で等分します。']])
     + `<p class="note">等分した額は、100単位で切り上げます。</p>`
     + (bank ? `<p>${DIVIDEND_WAVES.join('回目と')}回目のWAVEが終わったときにもらう額は、<b>預かり</b>になります。預かりは、ゲームが終わるまで使えないお金です。預かりの額は、画面で所持金の横に出ます。</p>` : '')]; },
@@ -4010,16 +4010,16 @@ const HOWTO = [
   () => ['吸収された会社の株券', `<p>合併が起きると、あなたは、公開している株券のうち、吸収された会社の株券を、売るか交換します。一部の株券を売って、残りの株券を交換することもできます。</p>`
     + htTable(['', '吸収された会社の株券の決まり'], [['<b>売る</b>', '1枚につき、吸収された会社の株価と同じ額をもらいます。'], ['<b>交換する</b>', '2枚が、吸収した会社の株券1枚に換わります。換わった株券も公開されています。'], ['交換できる枚数', '交換で受け取れるのは、吸収した会社の株券のうち、まだプレイヤーの手に渡っていない分までです。交換できなかった株券は、売ります。'], ['公開していない<br>株券', '手札に残ります。同じ会社がまた盤面にできたら、公開できます。']])],
   () => ['ゲームの終わり', `<p>${WAVES}回目のWAVEが終わったときに、ライフが1以上残っていれば、街を守りきったことになり、ゲームが終わります。街を守りきったときは、次のお金が所持金に足されます。</p>`
-    + `<ol style="padding-left:20px;font-size:13px;line-height:1.6"><li>盤面にタイルがある会社ごとに、筆頭が株価の10倍を、次点が株価の5倍をもらいます。</li><li>全員が、盤面にタイルがある会社の、自分が公開している株券を、ゲームが終わったときの株価ですべて売ります。</li><li>投資信託を持っているプレイヤーは、1口につき、ゲームが終わったときの基準価額をもらいます。投資信託と基準価額は、あとのページで説明します。</li>${DIVIDEND_WAVES.length && DIV_BANK ? '<li>プレイヤーごとに、預かりが所持金に足されます。</li>' : ''}</ol>`
+    + `<ol style="padding-left:20px;font-size:13px;line-height:1.6"><li>盤面にタイルがある会社ごとに、筆頭が株価の10倍を、次点が株価の5倍をもらいます。</li><li>全員が、公開している株券のうち、盤面にタイルがある会社の株券を、ゲームが終わったときの株価ですべて売ります。</li><li>投資信託を持っているプレイヤーは、1口につき、ゲームが終わったときの基準価額をもらいます。</li>${DIVIDEND_WAVES.length && DIV_BANK ? '<li>プレイヤーごとに、預かりが所持金に足されます。</li>' : ''}</ol>`
     + `<p class="note">例：株価800の会社の株券を3枚公開している筆頭のプレイヤーは、筆頭として8000を、株券を売って2400をもらいます。</p>`
     + `<p>手札に残っている株券と、盤面にタイルがない会社の株券は、お金になりません。</p>`
-    + `<p>所持金が多い順に、プレイヤーの順位が決まります。所持金が同じプレイヤーは、同じ順位です。1位のプレイヤーが勝ちです。</p>`
+    + `<p>所持金が多い順に、プレイヤーの順位が決まります。所持金が同じプレイヤーは、同じ順位です。</p>`
     + `<p>途中でライフが0になったときは、全員の負けです。順位は付きません。</p>`],
   () => ['タワーの種類と強化', htTable(['タワー', '時間', 'はたらき'], Object.keys(TYPES).map(k => [`<span style="white-space:nowrap"><img src="${iconUrl(k)}" alt="" style="width:18px;height:18px;vertical-align:-4px;background:#16213d;border-radius:4px"> <b>${TYPES[k].name}</b></span>`, normalTime(k), TYPE_MID[k]]))
     + `<p>表の「時間」は、そのタワーのタイルを置くときに使う時間です。${CELL_EXTRA ? `印のマスに置くときは、これより${CELL_EXTRA}少なくなります。` : ''}</p>`
-    + `<p>タワーを強化すると、そのタワーの射程と威力が上がります。強化は、1つのタワーに2回まですることができます。${TYPES.node.name}は強化できません。</p>`
-    + `<p>強化するときに使う時間は、そのタワーのタイルを${CELL_EXTRA ? '印のマスに' : ''}置くときに使う時間と同じです。ほかのプレイヤーが建てたタワーも、強化することができます。</p>`],
-  () => POWERS ? ['会社の能力', `<p>会社には、それぞれ<b>能力</b>があります。能力は、その会社のすべてのタワーに効きます。</p>`
+    + `<p>タワーを強化すると、そのタワーの射程と威力が上がります。1つのタワーにつき、2回まで強化できます。${TYPES.node.name}は強化できません。</p>`
+    + `<p>強化するときに使う時間は、そのタワーのタイルを${CELL_EXTRA ? '印のマスに' : ''}置くときに使う時間と同じです。ほかのプレイヤーが建てたタワーも、強化できます。</p>`],
+  () => POWERS ? ['会社の能力', `<p>会社の<b>能力</b>は、その会社のすべてのタワーに効きます。</p>`
     + htTable(['会社', '能力'], COMPANIES.map((c, i) => [`<span class="sw" style="background:${c.color}"></span><b>${c.name}</b> ${'★'.repeat(c.tier + 1)}`, POWER_HELP[i]]))] : null,
   () => ['投資信託', `<p>プレイヤーは、株券を得たときに、手札の株券のうちどれか1枚を、<b>投資信託</b>1口に替えられます。</p>`
     + htTable(['', '投資信託の決まり'], [...(XTIME ? [['株券を替えるときのお金', 'お金はかかりません。'], ['株券を替えるときの時間', `時間を${XTIME}使います。`]] : [['株券を替えるとき', 'お金も時間もかかりません。']]), ['公開', '投資信託は、株券を替えたときから公開されています。'], ['筆頭と次点', '投資信託には、筆頭も次点もいません。'], ['口数', `投資信託は、全員で合わせて${CENTRAL_CARDS}口までです。`]])
@@ -4028,14 +4028,14 @@ const HOWTO = [
     + `<p>基準価額は、公開されているすべての株券の株価を平均して、100の単位に四捨五入した額です。</p>`
     + `<p class="note">基準価額の例：株価600の会社の株券が全員で合わせて3枚、株価300の会社の株券が1枚公開されているときは、（600×3＋300×1）÷（3＋1）＝525です。525を四捨五入して、基準価額は500になります。</p>`
     + `<p>どの会社の株券も公開されていないときは、盤面にタイルがある会社の株価を平均します。</p>`],
-  () => ['手札を入れ替える', `<p>あなたの番に、時間を使って、次の${CELL_EXTRA ? 3 : 2}つをすることができます。</p>`
+  () => ['手札を入れ替える', `<p>あなたの番に、時間を使って、次の${CELL_EXTRA ? 3 : 2}つができます。</p>`
     + htTable(['できること', '内容'], [['<b>タイルを1枚引き直す</b>', '手札のタイルを1枚選んで山に戻し、新しいタイルを1枚引きます。'],
       ...(CELL_EXTRA ? [['<b>印が使えないタイルを入れ替える</b>', '印のマスが使えなくなったタイルを、全部まとめて山に戻し、同じ枚数のタイルを引きます。印のマスにもうタワーが建っているタイルなどが当てはまります。']] : []),
       ['<b>場の株券を並べ直す</b>', '場に並んだ5枚の株券を山札に戻して、新しく5枚を並べます。場の5枚の中に、盤面にタイルがある会社の株券が1枚もないときだけできます。']])
-    + `<p>使う時間は、どれも、次のWAVEが来るまでの1回目が1、2回目が2、3回目が3です。${CELL_EXTRA ? 'タイルの2つは、合わせて回数を数えます。' : ''}場の株券の並べ直しは、タイルとは別に回数を数えます。</p>`
-    + `<p class="note">2人で遊ぶときだけ、タイルを置いたあとに、手札のタイルを1枚、時間を使わずに引き直すことができます。</p>`],
-  () => ['画面のボタン', htTable(['画面の上部のボタン', 'はたらき'], [[htBtn('pauseBtn'), 'ゲームを一時停止します。'], [htBtn('ffBtn', FF_ICON), 'ゲームを早回しします。押すたびに、速さが1倍、2倍、3倍と切り替わります。'], [htBtn('helpBtn'), '遊び方を開きます。'], [htBtn('menuBtn'), 'メニューを開きます。メニューでは、ゲームのやり直し・タイトルの画面への移動・効果音の切り替え・記録の書き出しと保存ができます。']])
-    + `<p>一時停止と早回しは、1人で遊ぶときだけ使えます。</p>`
+    + `<p>使う時間は、どれも、次のWAVEが来るまでの1回目が1、2回目が2、3回目が3と、1ずつ増えます。${CELL_EXTRA ? 'タイルの2つは、合わせて回数を数えます。' : ''}場の株券の並べ直しは、タイルとは別に回数を数えます。</p>`
+    + `<p class="note">2人で遊ぶときだけ、タイルを置いたあとに、手札のタイルを1枚、時間を使わずに入れ替えることができます。</p>`],
+  () => ['画面のボタン', htTable(['画面の上部のボタン', 'はたらき'], [[htBtn('pauseBtn'), 'ゲームを一時停止します。'], [htBtn('ffBtn', FF_ICON), 'ゲームを早回しします。押すたびに、速さが1倍、2倍、3倍と切り替わります。'], [htBtn('helpBtn'), '遊び方を開きます。'], [htBtn('menuBtn'), 'メニューを開きます。']])
+    + `<p>一時停止と早回しは、ひとりで遊ぶときだけ使えます。</p>`
     + `<p>画面の見出しや数字の横にある「？」を、指で長押しするか、マウスのカーソルを合わせると、その項目の説明が出ます。</p>`],
 ];
 function showHowTo(i = 0, onClose) {
@@ -4087,7 +4087,7 @@ document.addEventListener('pointerup', () => clearTimeout(tipTimer));
 document.addEventListener('scroll', hideTip, true);
 
 // 結果を閉じて、盤や会社のタブを見られる（「もう一度」だけだと、閉じると始めの画面に戻っていた。ユーザー）。下の「結果を見る」でまた開く
-function showResult() { modal(`<h3>${G.lives > 0 ? '最終決算' : '全員の負け'}</h3><pre style="white-space:pre-wrap">${esc(G.result)}</pre>`, [['盤と会社を見る', () => { document.getElementById('modal').style.display = 'none'; }], ...(isClient() || G.replay ? [] : [['もう一度', () => playAgain()]]), ...(G.replay ? [] : [[titleLabel(), endToTitle]])]);
+function showResult() { modal(`<h3>${G.lives > 0 ? '最終決算' : '全員の負け'}</h3><pre style="white-space:pre-wrap">${esc(G.result)}</pre>`, [['盤面と会社を見る', () => { document.getElementById('modal').style.display = 'none'; }], ...(isClient() || G.replay ? [] : [['もう一度', () => playAgain()]]), ...(G.replay ? [] : [[titleLabel(), endToTitle]])]);
   // 窓の外を押しても閉じる。押した所に下のボタンがあれば、そのボタンも押したことにする（窓が前にある間、下のボタンを押せなかった。#254）
   document.getElementById('mbox').dataset.res = '1'; }
 document.getElementById('modal').addEventListener('click', ev => {
@@ -4133,10 +4133,10 @@ function showMenu() {
   const ask = (html, yes, f) => modal(html, [[yes, f, '#7cf9ff'], ['やめる', showMenu]]);
   const playing = G.started && !G.over && !G.replay;
   const restart = ['最初からやり直す', () => ask(`<h3>最初からやり直す</h3><p>${playing ? '今のゲームをやめて、' : ''}${isHost() ? '同じ部屋、同じ参加者、同じ設定で、' : '同じ設定で、'}新しいゲームを始めます。</p>`, 'やり直す', restartGame)];
-  const title = [titleLabel(), () => ask('<h3>タイトルに戻る</h3>' + (!playing ? '<p>タイトルの画面に戻ります。</p>'
-    : isHost() ? '<p>タイトルの画面に戻ると、この部屋は閉じます。</p><p>今のゲームは、タイトルの「部屋を開き直す」を押すと、同じ参加者で続きから遊べます。</p>'
-    : isClient() ? '<p>部屋を出て、タイトルの画面に戻ります。あなたの席は、CPU が代わりに遊びます。</p><p>タイトルの「部屋に戻る」を押すと、同じ席に戻れます。</p>'
-    : '<p>タイトルの画面に戻ります。</p><p>今のゲームは、タイトルの「続きから」を押すと、最後に終わったWAVEのあとから遊べます。</p>'), 'タイトルに戻る', toTitle)];
+  const title = [titleLabel(), () => ask('<h3>タイトルに戻る</h3>' + (!playing ? '<p>タイトル画面に戻ります。</p>'
+    : isHost() ? '<p>タイトル画面に戻ると、この部屋は閉じます。</p><p>今のゲームは、タイトル画面の「部屋を開き直す」を押すと、同じ参加者で続きから遊べます。</p>'
+    : isClient() ? '<p>あなたが抜けている間は、CPU が代わりに遊びます。</p><p>タイトル画面の「部屋に戻る」を押すと、同じ席に戻れます。</p>'
+    : '<p>今のゲームは、タイトル画面の「続きから」を押すと、最後に終わったWAVEのあとから遊べます。</p>'), 'タイトルに戻る', toTitle)];
   // 効果音と、対局の記録（書き出す・文字で表示・リポジトリに保存・保存先の設定・これまでに起きたこと）も、ここに置く（#199）
   const rec = G.started && !G.replay;
   if (!G.started) {   // タイトルの ≡（#202）：効果音と、記録（対局の記録を見る・保存先の設定）。閉じるとタイトルに戻る
@@ -4151,7 +4151,7 @@ function showMenu() {
   }
   modal('<h3>メニュー</h3>' + (isClient() ? '<p class="note">最初からやり直すことができるのは、部屋を作ったホストだけです。</p>' : '')
     + `<div class="mset"><button class="btn" id="mSound">${soundLabel()}</button></div>`
-    + (rec ? '<div class="sec">記録</div><div class="mset"><button class="btn" id="mLogOpt">' + recLogLabel() + '</button><button class="btn" id="mExport">記録をファイルに書き出す</button><button class="btn" id="mText">記録を文字で表示</button><button class="btn" id="mRepoSave">リポジトリに保存</button><button class="btn" id="mRepoSet">保存先の設定</button></div><div id="log"></div>' : ''),
+    + (rec ? '<div class="sec">記録</div><div class="mset"><button class="btn" id="mLogOpt">' + recLogLabel() + '</button><button class="btn" id="mExport">記録を書き出す</button><button class="btn" id="mText">記録を文字で表示</button><button class="btn" id="mRepoSave">リポジトリに保存</button><button class="btn" id="mRepoSet">保存先の設定</button></div><div id="log"></div>' : ''),
     [...(isClient() || !G.started || G.replay ? [] : [restart]), title, ['閉じる', back]]);
   document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });
   const sb = document.getElementById('mSound'); sb.onclick = () => { toggleSound(); sb.textContent = soundLabel(); };
@@ -4238,13 +4238,13 @@ function applyState(m) {
 function hostLobby(n, hostName) {
   const room = Array.from({ length:4 }, () => ROOM_CHARS[rnd(ROOM_CHARS.length)]).join('');
   G.net = { role:'host', room, peers:{}, fx:[], syncT:0, joined:[], pending:[], hostName:hostName || 'ホスト', n };
-  modal('<h3>部屋を作っています…</h3><p class="note">通信の準備をしています</p>', [['やめる', () => location.reload()]]);
+  modal('<h3>部屋を作っています…</h3>', [['やめる', () => location.reload()]]);
   Promise.all([loadPeer(), loadQR()]).then(() => {
     const peer = new NetPeer(NET_PREFIX + room); G.net.peer = peer;
     peer.on('error', err => { if (err.type === 'unavailable-id') { peer.destroy(); hostLobby(n, hostName); } else modal(`<h3>つなげませんでした</h3><p class="note">${netWhy(err)}</p>`, [['戻る', () => location.reload()]]); });
     peer.on('open', () => drawLobby());
     peer.on('connection', hostConn);
-  }).catch(() => modal('<h3>読み込めませんでした</h3><p class="note">インターネットにつながっているか確かめてください</p>', [['戻る', () => location.reload()]]));
+  }).catch(() => modal('<h3>通信の準備ができませんでした</h3><p class="note">インターネットの接続を見直して、もう一度試してください。</p>', [['戻る', () => location.reload()]]));
 }
 // ホスト：参加者からのつなぎ。入る（始まる前）・戻る（合言葉つき）・行動・切れる
 function hostConn(conn) {
@@ -4281,10 +4281,10 @@ function drawLobby() {
   const full = nt.joined.length + 1 >= nt.n;
   modal(`<h3>部屋 ${nt.room}</h3><div style="background:#fff;display:inline-block;padding:6px;border-radius:6px">${qr}</div>
     <p><button class="btn" data-inv="1">招待リンクを送る</button> <span class="note" id="invNote"></span></p>
-    <p class="note">招待リンクを送るか、QR コードを読んでもらってください。ほかの人は、タイトル画面で［みんなで遊ぶ］、［部屋に入る］の順に押して部屋番号 <b>${nt.room}</b> を入れても、部屋に入れます。${nt.n}人の部屋で、空いた席には CPU が入ります</p>
-    <h4>参加する人</h4><p>${[nt.hostName + '（ホスト）', ...nt.joined.map(j => j.name)].join('、')}</p>
+    <p class="note">招待リンクを送るか、QR コードを読み取ってもらってください。ほかの人は、タイトル画面で［みんなで遊ぶ］、［部屋に入る］の順に押して部屋番号 <b>${nt.room}</b> を入れても、部屋に入れます。${nt.n}人の部屋で、空いた席には CPU が入ります。</p>
+    <h4>参加者</h4><p>${[nt.hostName + '（ホスト）', ...nt.joined.map(j => j.name)].join('、')}</p>
     ${nt.pending.length ? '<h4>参加の申し込み</h4>' + nt.pending.map((j, i) => `<div style="margin:4px 0">${j.name} <button class="btn" data-ok="${i}" ${full ? 'disabled' : ''}>許可</button> <button class="btn" data-ng="${i}">断る</button></div>`).join('') : ''}`,
-    [['はじめる', () => hostStart()], ['やめる', () => location.reload()]]);
+    [['始める', () => hostStart()], ['やめる', () => location.reload()]]);
   // 招待リンク：スマホなら共有の画面（LINE など）を開き、なければリンクをコピーする
   document.querySelector('#mbox [data-inv]').onclick = async () => {
     const note = t => { const e = document.getElementById('invNote'); if (e) e.textContent = t; };
@@ -4308,7 +4308,7 @@ function hostStart() {
 // 参加者：部屋に入る
 function joinRoom(room, name, back) {   // back：戻るときの { seat, key }
   room = String(room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); name = cleanName(name) || '参加者';
-  modal(back ? `<h3>部屋 ${room} に戻っています…</h3><p class="note">ホストにつないでいます</p>` : `<h3>部屋 ${room} に入っています…</h3><p class="note">ホストの許可を待っています</p>`, [['やめる', () => { clearNetSave(); location.href = location.pathname; }]]);
+  modal(back ? `<h3>部屋 ${room} に戻っています…</h3>` : `<h3>部屋 ${room} に参加を申し込んでいます…</h3><p class="note">ホストの許可と、ゲームの開始を待っています。</p>`, [['やめる', () => { clearNetSave(); location.href = location.pathname; }]]);
   loadPeer().then(() => {
     const peer = new NetPeer();
     peer.on('error', err => { if (back && err.type === 'peer-unavailable') { peer.destroy(); return retryJoin(room, name, back); }   // ホストが部屋を開き直すのを待つ
@@ -4318,7 +4318,7 @@ function joinRoom(room, name, back) {   // back：戻るときの { seat, key }
       let late = null;
       conn.on('open', () => conn.send(back ? { type:'rejoin', seat:back.seat, key:back.key } : { type:'join', name }));
       conn.on('data', d => {
-        if (d.type === 'reject') modal('<h3>参加できませんでした</h3><p class="note">ホストに断られたか、もう始まっています</p>', [['戻る', () => location.reload()]]);
+        if (d.type === 'reject') modal('<h3>参加できませんでした</h3><p class="note">ホストに断られたか、ゲームがもう始まっています。</p>', [['戻る', () => location.reload()]]);
         if (d.type === 'start') {
           useCourse(d.course); NPLAYERS = d.n; POWERS = !!d.powers; DIFF = DIFFS[d.diff] ? d.diff : 'normal'; NO_LIMIT = !!d.noLimit; resetG(); setup(); resize();
           G.viewer = d.seat; G.net = { role:'client', send:x => { if (!conn.lost) conn.send(x.type === 'act' ? { ...x, sn:G.net.sn } : x); }, fx:[] };
@@ -4348,16 +4348,16 @@ function joinRoom(room, name, back) {   // back：戻るときの { seat, key }
       conn.on('close', () => {   // ホストが切れた：開き直すのを待って、つなぎ直す
         if (G.over) return;
         const sv = loadNetSave(); if (sv && sv.role === 'client') { peer.destroy(); retryJoin(sv.room, sv.name, sv); return; }
-        modal('<h3>ホストとの接続が切れました</h3>', [['最初に戻る', () => location.href = location.pathname]]);
+        modal('<h3>ホストとの接続が切れました</h3>', [['タイトルに戻る', () => location.href = location.pathname]]);
       });
     });
-  }).catch(() => modal('<h3>読み込めませんでした</h3><p class="note">インターネットにつながっているか確かめてください</p>', [['戻る', () => location.reload()]]));
+  }).catch(() => modal('<h3>通信の準備ができませんでした</h3><p class="note">インターネットの接続を見直して、もう一度試してください。</p>', [['戻る', () => location.reload()]]));
 }
 // 戻る：ホストが部屋を開き直すまで、3秒ごとに1分ほどつなぎ直す
 let retryCount = 0;
 function retryJoin(room, name, back) {
-  if (++retryCount > 20) { modal('<h3>ホストに戻れませんでした</h3><p class="note">ホストが部屋を開き直していないかもしれません</p>', [['もう一度', () => { retryCount = 0; retryJoin(room, name, back); }], ['最初に戻る', () => { clearNetSave(); location.href = location.pathname; }]]); return; }
-  modal(`<h3>ホストとつなぎ直しています…（${retryCount}回目）</h3><p class="note">ホストが部屋を開き直すと、自動でつながります</p>`, [['最初に戻る', () => { clearNetSave(); location.href = location.pathname; }]]);
+  if (++retryCount > 20) { modal('<h3>ホストとつなぎ直せませんでした</h3><p class="note">ホストに部屋を開き直してもらってから、もう一度試してください。</p>', [['もう一度', () => { retryCount = 0; retryJoin(room, name, back); }], ['タイトルに戻る', () => { clearNetSave(); location.href = location.pathname; }]]); return; }
+  modal(`<h3>ホストとつなぎ直しています…（${retryCount}回目）</h3><p class="note">ホストが部屋を開き直すと、自動でつながります</p>`, [['タイトルに戻る', () => { clearNetSave(); location.href = location.pathname; }]]);
   setTimeout(() => joinRoom(room, name, back), 3000);
 }
 // 外から来た文字（招待リンクの値・ほかの端末から届く名前や記録）を、画面に HTML として出さないための道具（claude-template #118）
@@ -4368,9 +4368,9 @@ function safeColor(v, d) { return /^#[0-9a-f]{3,8}$/i.test(String(v || '')) ? v 
 // 通信のエラーを、日本語の案内にする。エラーの種類の名前は出さない（#165）
 function netWhy(err, room) {
   const t = err && err.type;
-  if (t === 'peer-unavailable') return `部屋 ${room || ''} が見つかりません。部屋番号が合っているか、ホストがゲームを開いているかを確かめてください`;
-  if (t === 'browser-incompatible' || t === 'webrtc') return 'このブラウザでは、部屋につなげません。ほかのブラウザで開いてください';
-  return 'インターネットにつながっているか確かめて、もう一度試してください';
+  if (t === 'peer-unavailable') return `部屋 ${room || ''} が見つかりません。部屋番号を見直して、合っていればホストに部屋が開いているか聞いてください。`;
+  if (t === 'browser-incompatible' || t === 'webrtc') return 'このブラウザでは、部屋につなげません。ほかのブラウザで開いてください。';
+  return 'インターネットの接続を見直して、もう一度試してください。';
 }
 const roomCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
 // 部屋に入る画面（#167）。招待リンク（?room=）か QR コードで開いたときは、部屋番号は入っているので、名前を確かめて「入る」を押すだけ
@@ -4380,12 +4380,12 @@ function showJoin(room, err) {
   let saved = ''; try { saved = localStorage.getItem('stock-defense-name') || ''; } catch (e) {}
   const fld = 'display:block;width:100%;box-sizing:border-box;font-size:16px;padding:10px;margin-top:4px;border-radius:8px;border:1.5px solid #4d6bb3;background:#0a0f22;color:#fff';
   modal(`<h3>${fromLink ? `部屋 ${room} に入る` : '部屋に入る'}</h3>`
-    + (fromLink ? '<p>名前を入れて［入る］を押すと、部屋を作ったホストに参加の申し込みが届きます。</p>'
-      : `<p>部屋を作ったホストから、4文字の部屋番号を聞きます。招待リンクを開くか、QR コードを読み取ると、部屋番号が入った画面が開きます。</p>
+    + (fromLink ? ''
+      : `<p>部屋を作ったホストから聞いた、4文字の部屋番号を入れます。</p>
     <label style="display:block;margin:10px 0;font-size:13px">部屋番号<input id="roomIn" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="例：AB3K" value="${room}" style="${fld};text-transform:uppercase;font-weight:bold"></label>`)
     + `<label style="display:block;margin:10px 0;font-size:13px">あなたの名前（ほかの人に見えます）<input id="nameIn" maxlength="12" autocomplete="off" placeholder="例：たろう" value="${esc(saved)}" style="${fld}"></label>`
     + (err ? `<p class="note" style="color:#ff8a8a">${esc(err)}</p>` : '')
-    + (fromLink ? '' : '<p class="note">［入る］を押すと、ホストに参加の申し込みが届きます。</p>') + '<p class="note">ホストが許可すると、あなたは部屋に入ります。ゲームは、ホストが始めます。</p>',
+    + (fromLink ? '' : '') + '',
     [['入る', () => go(), '#7cf9ff'], [fromLink ? 'タイトルへ' : '戻る', () => { if (fromLink) location.href = location.pathname; else showStart('room'); }]]);
   const go = () => {
     const r = fromLink ? room : roomCode((document.getElementById('roomIn') || {}).value), nmIn = document.getElementById('nameIn');
@@ -4500,7 +4500,7 @@ function resumeGame(sv) {
   Object.assign(G, sv.g); PLAN = new Set(sv.plan || []); G.endedAt = null; G.standings = null;
   G.dist = distanceField(); G.actor = null; G.busy = false; G.selected = null; G.menu = null;
   G.started = true; renderAll(); renderLog();
-  log(`続きから：${sv.g.wave ? `WAVE ${sv.g.wave}のあと` : '最初のWAVEの前'}から再開`);
+  log(`${sv.g.wave ? `WAVE ${sv.g.wave}のあと` : '最初のWAVEの前'}から再開した`);
   announce('続きから', `次はWAVE ${G.wave + 1}`);
 }
 // ホスト：保存したところから、同じ部屋番号で部屋を開き直す。参加者が戻るまでは CPU が代わりに打つ
@@ -4559,9 +4559,9 @@ function showStart(at) {
   };
   // 1b. みんなで遊ぶ：部屋を作るか、部屋に入るかを選ぶ（タイトルの入口は1つにまとめる。#202）
   const room = () => {
-    modal('<h3>みんなで遊ぶ</h3><p>ほかの人と、それぞれのスマホやパソコンで一緒に遊びます。1人が部屋を作り、ほかの人が入ります。</p>'
-      + '<p class="note">［部屋を作る］：部屋を作った人がホストです。招待リンク、QR コード、部屋番号が表示されます。</p>'
-      + '<p class="note">［部屋に入る］：ホストから聞いた部屋番号を入れます。</p>',
+    modal('<h3>みんなで遊ぶ</h3><p>ほかの人と、それぞれのスマホやパソコンで一緒に遊びます。</p>'
+      + ''
+      + '',
       [['部屋を作る', () => pickMode('host')], ['部屋に入る', () => showJoin('')], ['戻る', title]]);
     document.querySelectorAll('#mbox .row button').forEach(b => { b.style.width = '100%'; });
   };
@@ -4763,16 +4763,16 @@ function rpFx(s) {
 // 見ている場所の説明（手番の欄に出す）
 function rpTurnText() {
   const R = G.replay, s = R.steps[R.i], b = s.base >= 0 ? R.hist[s.base] : null;
-  if (s.kind === 'start') return ['対局の始まりです', '［次のWAVE］を押すと、対局が次の WAVE の終わりまで進みます。'];
+  if (s.kind === 'start') return ['対局の始まりです', ''];
   if (s.kind === 'wave') return [`WAVE ${s.wave}が終わったところです`, ''];
   if (s.kind === 'end') return ['対局が終わりました', R.over ? '<button class="btn" data-end="result">結果を見る</button>' : ''];
   const m = R.moves[s.i], who = esc(G.players[m.p].name), co = id => esc(id === CENTRAL ? '投資信託' : G.cos[id] ? G.cos[id].name : '');
   const what = m.type === 'place' && m.at && m.tile ? `${label(...m.at)} に${TYPES[m.tile].name}を置きました` : m.type === 'upgrade' && m.at && m.tile ? `${label(...m.at)} の${TYPES[m.tile].name}を段階${m.lv}に強化しました`
     : m.type === 'found' && m.co !== null ? `${co(m.co)}を設立しました` : m.type === 'take' && m.co !== null ? `${co(m.co)}の株券を得ました` : m.type === 'exchange' && m.co !== null ? `${co(m.co)}の株券を、投資信託に替えました`
     : m.type === 'reveal' && m.co !== null ? `${co(m.co)}の株券を${m.n || ''}枚公開しました` : m.type === 'discard' && m.co !== null ? `${co(m.co)}の株券を捨てました`
-    : m.type === 'reset' ? '場の株券を入れ替えました' : m.type === 'redraw' ? 'タイルを捨てて、引き直しました'
-    : m.type === 'aim' && m.co !== null && m.lost ? `${co(m.co)}の単独の筆頭でなくなりました。優先して撃つウイルスの指定は、取り消されました`
-    : m.type === 'aim' && m.co !== null ? `${co(m.co)}の、優先して撃つウイルスを${m.aim ? `「${ENEMY[m.aim].name}」にしました` : '決めるのをやめました'}` : null;
+    : m.type === 'reset' ? '場の株券を並べ直しました' : m.type === 'redraw' ? 'タイルを山に戻して、引き直しました'
+    : m.type === 'aim' && m.co !== null && m.lost ? `${co(m.co)}の単独の筆頭でなくなり、優先して撃つウイルスの指定が取り消されました`
+    : m.type === 'aim' && m.co !== null ? `${co(m.co)}の、優先して撃つウイルスを${m.aim ? `「${ENEMY[m.aim].name}」にしました` : '指定なしにしました'}` : null;
   const head = what ? `WAVE ${m.w + 1}の前に、${who}が${what}` : `WAVE ${m.w + 1}の前に${who}が打った手は、記録から読めませんでした`;
   const mg = s.fx && s.fx.kind === 'merge' ? `合併で、${esc(G.cos[s.fx.sv].name)}が${s.fx.abs.map(a => esc(G.cos[a].name)).join('と')}を吸収しました。` : '';
   return [head, mg + `所持金は、手を打ったあとの額です。株券の枚数と株価、ウイルスを倒した数、ライフは、${b ? `WAVE ${b.wave}が終わったとき` : '対局が始まったとき'}のままです。`];
@@ -4795,21 +4795,21 @@ async function decodeInvite(code) {
 async function friendByHash() {
   const m = location.hash.match(/^#i=(.+)$/); if (!m) return;
   history.replaceState(null, '', location.pathname + location.search);   // トークンの入ったアドレスを、履歴とアドレス欄に残さない
-  const bad = () => modal('<h3>招待リンク</h3><p>招待リンクの形が正しくありません。渡した人に、リンクをもう一度送ってもらってください。</p>', [['閉じる', showStart]]);
+  const bad = () => modal('<h3>招待リンク</h3><p>招待リンクが正しくありません。渡した人に、リンクをもう一度送ってもらってください。</p>', [['閉じる', showStart]]);
   let d; try { d = await decodeInvite(m[1]); } catch (e) { return bad(); }
   if (!d || typeof d.r !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(d.r) || typeof d.t !== 'string' || !d.t) return bad();
   const name = String(d.n || d.r).replace(/[<>&"'`]/g, '').slice(0, 40) || d.r;
   const watch = ['記録を見る', () => showReplayOpen(showStart)];
   if (repoReady() && repoConn().repo === d.r) return modal('<h3>招待リンク</h3><p>これは、あなた自身の記録の招待リンクです。自分の記録は、「対局の記録を見る」の［リポジトリの記録から選ぶ］で見られます。</p>', [watch, ['閉じる', showStart]]);
-  modal(`<h3>招待リンク</h3><p>「${esc(name)}」の対局の記録を、見られるようにしますか？</p><p>読むだけです。あなたの記録と保存先の設定は、今のまま使えます。</p>`, [['見られるようにする', () => {
-    if (!friendsSave([...friendsLoad().filter(f => f.repo !== d.r), { repo:d.r, token:d.t, name }])) return modal('<h3>招待リンク</h3><p>この端末に覚えられませんでした。ブラウザの設定で、このページのデータの保存が止まっていないかを確かめてから、招待リンクをもう一度開いてください。</p>', [['閉じる', showStart]]);
+  modal(`<h3>招待リンク</h3><p>「${esc(name)}」の対局の記録を、見られるようにしますか？</p><p>あなたの記録と保存先の設定は、今のまま使えます。</p>`, [['見られるようにする', () => {
+    if (!friendsSave([...friendsLoad().filter(f => f.repo !== d.r), { repo:d.r, token:d.t, name }])) return modal('<h3>招待リンク</h3><p>招待リンクを、この端末に保存できませんでした。ブラウザの設定で、このページのデータを保存できるようにしてから、招待リンクをもう一度開いてください。</p>', [['閉じる', showStart]]);
     modal(`<h3>招待リンク</h3><p>「${esc(name)}」の対局の記録を、「対局の記録を見る」の［リポジトリの記録から選ぶ］で選べるようにしました。</p>`, [watch, ['閉じる', showStart]]);
   }], ['やめる', showStart]]);
 }
 addEventListener('hashchange', () => friendByHash());
 // タイトルの「対局の記録を見る」：ファイルか、リポジトリの記録を選ぶ
 function showReplayOpen(back) {
-  const open = () => modal('<h3>対局の記録を見る</h3><p>書き出した記録のファイルか、リポジトリに保存した記録を選ぶと、対局を1手ずつ見られます。</p><p class="note">ウイルスの動きは記録に残っていないので、盤には出ません。</p>',
+  const open = () => modal('<h3>対局の記録を見る</h3><p>書き出した記録のファイルか、リポジトリに保存した記録を選ぶと、対局を1手ずつ見られます。</p><p class="note">ウイルスの動きは記録に残っていないので、盤面には出ません。</p>',
     [['ファイルを選ぶ', pickFile], ['リポジトリの記録から選ぶ', fromRepo], ['戻る', back]]);
   const fail = msg => modal(`<h3>記録を読み込めませんでした</h3><p>${esc(msg)}</p>`, [['戻る', open]]);
   const tryStart = text => { try { rpStart(text); } catch (e) { fail(e.message); } };
@@ -4823,7 +4823,7 @@ function showReplayOpen(back) {
   const fromRepo = () => {
     const fr = friendsLoad();
     if (!fr.length) return listRepo(null);
-    const pick = () => modal('<h3>リポジトリの記録から選ぶ</h3><p>誰の記録を見るかを選んでください。</p>',
+    const pick = () => modal('<h3>リポジトリの記録から選ぶ</h3>',
       [['自分の記録', () => listRepo(null, pick)], ...fr.map(f => [`「${f.name}」の記録`, () => listRepo(f, pick)]), ['戻る', open]]);
     pick();
   };
@@ -4833,22 +4833,22 @@ function showReplayOpen(back) {
     if (!f && !repoReady()) return modal(head + '<p>保存先のリポジトリが、まだ決まっていません。［保存先の設定］で、リポジトリを登録してください。</p>', [['保存先の設定', () => showRepoSettings(open)], ['戻る', back]]);
     const { repo, pat } = f ? { repo:f.repo, pat:f.token } : repoConn();
     const gone = res => f && (res.status === 401 || res.status === 404 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0'));
-    const failF = res => modal(head + `<p>「${esc(f.name)}」の記録を読めなくなりました。渡した人が渡すのをやめたか、期限が切れています。続けて見るには、渡した人に新しい招待リンクを頼んでください。</p>`, [['一覧から外す', () => removeFriend(f, back)], ['戻る', back]]);
+    const failF = res => modal(head + `<p>「${esc(f.name)}」の記録を見られなくなりました。渡した人が共有をやめたか、招待リンクの期限が切れています。続けて見るには、渡した人に新しい招待リンクを頼んでください。</p>`, [['一覧から外す', () => removeFriend(f, back)], ['戻る', back]]);
     modal(head + '<p>記録の一覧を読み込んでいます…</p>', []);
     let files;
     try {
       const res = await ghFetch(ghApi(repo, '/git/trees/HEAD?recursive=1'), { headers:ghHeaders(pat) });
       if (res.status === 409) files = [];   // 空のリポジトリ
       else if (gone(res)) return failF(res);
-      else if (!res.ok) return fail(res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0' ? '登録しているトークンでは、リポジトリを読めません。キー・ターミナルで、トークンの権限を確かめてください。' : ghWhy(res));
+      else if (!res.ok) return fail(res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0' ? '登録しているトークンでは、リポジトリを読めません。キー・ターミナルで、トークンの権限と対象のリポジトリを見直してください。' : ghWhy(res));
       else files = ((await res.json()).tree || []).map(t => t.path).filter(p => typeof p === 'string' && /^records\/[\w\/.-]+\.json$/.test(p)).sort().reverse();
     } catch (e) { return fail(OFFLINE); }
     const out = f ? [['一覧から外す', () => removeFriend(f, back)]] : [];
-    if (!files.length) return modal(head + (f ? `<p>「${esc(f.name)}」の対局の記録は、まだ1つもありません。記録が保存されると、ここに並びます。</p>` : '<p>対局の記録は、まだ1つもありません。対局が終わった画面で［リポジトリに保存］を押すと、ここに並びます。</p>'), [...out, ['戻る', back]]);
+    if (!files.length) return modal(head + (f ? `<p>「${esc(f.name)}」の対局の記録は、まだ1つもありません。</p>` : '<p>対局の記録は、まだ1つもありません。対局が終わった画面で［リポジトリに保存］を押すと、ここに並びます。</p>'), [...out, ['戻る', back]]);
     const when = p => { const m = p.match(/(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)/); return m ? `${+m[1]}年${+m[2]}月${+m[3]}日 ${m[4]}:${m[5]}:${m[6]}` : p.split('/').pop(); };
     let shown = 30;
     const list = () => {
-      modal(head + `<p>記録は、保存した日時の新しい順に並んでいます。</p><div id="rpList">${files.slice(0, shown).map((p, k) => `<button class="btn" data-k="${k}" style="display:block;width:100%;margin:4px 0;text-align:left">${esc(when(p))}</button>`).join('')}</div>`,
+      modal(head + `<div id="rpList">${files.slice(0, shown).map((p, k) => `<button class="btn" data-k="${k}" style="display:block;width:100%;margin:4px 0;text-align:left">${esc(when(p))}</button>`).join('')}</div>`,
         [...(files.length > shown ? [['もっと見る', () => { shown += 30; list(); }]] : []), ...out, ['戻る', back]]);
       document.querySelectorAll('#rpList [data-k]').forEach(b => b.onclick = async () => {
         const p = files[+b.dataset.k]; modal(head + '<p>記録を読み込んでいます…</p>', []);
@@ -4862,7 +4862,7 @@ function showReplayOpen(back) {
     };
     list();
   };
-  const removeFriend = (f, back) => modal(`<h3>「${esc(f.name)}」の記録を、一覧から外します</h3><p>もう一度見るときは、招待リンクを開き直してください。</p>`,
+  const removeFriend = (f, back) => modal(`<h3>「${esc(f.name)}」の記録を一覧から外しますか？</h3><p>もう一度見るときは、招待リンクを開き直してください。</p>`,
     [['外す', () => { friendsSave(friendsLoad().filter(x => x.repo !== f.repo)); open(); }], ['やめる', back]]);
   open();
 }
